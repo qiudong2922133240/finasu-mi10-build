@@ -26,6 +26,11 @@ the 4.19 / legacy-SELinux build:
    its own fd unless seccomp already permits that syscall.  Allow exactly
    __NR_reboot for the Manager UID in seccomp.c; FinaSU's reboot kprobe then
    installs the fd, while the magic syscall itself still returns -EINVAL.
+5. The non-GKI SUSFS 4.19 patch does not call ksu_handle_sys_reboot() from
+   kernel/reboot.c, and FinaSU's reboot kprobe handles only the FD-install
+   magic.  Consequently every ksud SUSFS query reaches the stock reboot
+   syscall and fails with -EINVAL, so Manager reports SUSFS as not detected.
+   Add the same reboot-entry dispatch that the GKI SUSFS patches provide.
 
 All edits are narrow, idempotent, and fail closed if the expected anchors are
 not found exactly once.
@@ -256,6 +261,66 @@ def patch_legacy_seccomp_reboot(kernel: Path) -> Path:
     return path
 
 
+def patch_kernel_reboot_susfs_hook(kernel: Path) -> Path:
+    path = kernel / "kernel" / "reboot.c"
+    data = path.read_text(encoding="utf-8")
+
+    extern = (
+        "#ifdef CONFIG_KSU_SUSFS\n"
+        "extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,\n"
+        "                                 void __user **arg);\n"
+        "#endif\n"
+    )
+    header_old = (
+        "/*\n"
+        " * Reboot system call: for obvious reasons only root may call it,"
+    )
+    if extern not in data:
+        if data.count(header_old) != 1:
+            raise SystemExit(
+                f"[susfs-tracepoint] expected one reboot declaration anchor in {path}, "
+                f"found {data.count(header_old)}"
+            )
+        data = data.replace(header_old, extern + header_old, 1)
+
+    old = (
+        "\tchar buffer[256];\n"
+        "\tint ret = 0;\n"
+        "\n"
+        "\t/* We only trust the superuser with rebooting the system. */"
+    )
+    new = (
+        "\tchar buffer[256];\n"
+        "\tint ret = 0;\n"
+        "\n"
+        "#ifdef CONFIG_KSU_SUSFS\n"
+        "\tret = ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);\n"
+        "\tif (ret)\n"
+        "\t\tgoto ksu_susfs_orig_flow;\n"
+        "\treturn ret;\n"
+        "ksu_susfs_orig_flow:\n"
+        "#endif\n"
+        "\n"
+        "\t/* We only trust the superuser with rebooting the system. */"
+    )
+    if new not in data:
+        if data.count(old) != 1:
+            raise SystemExit(
+                f"[susfs-tracepoint] expected one reboot body anchor in {path}, "
+                f"found {data.count(old)}"
+            )
+        data = data.replace(old, new, 1)
+
+    path.write_text(data, encoding="utf-8")
+
+    if data.count("ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);") != 1:
+        raise SystemExit(f"[susfs-tracepoint] reboot SUSFS dispatch verification failed in {path}")
+    if data.count("ksu_susfs_orig_flow:") != 1:
+        raise SystemExit(f"[susfs-tracepoint] reboot SUSFS flow label verification failed in {path}")
+    print(f"[susfs-tracepoint] reboot SUSFS command dispatch installed: {path}")
+    return path
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print(f"usage: {Path(sys.argv[0]).name} FINASU_DIR KERNEL_DIR", file=sys.stderr)
@@ -267,6 +332,7 @@ def main() -> int:
     patch_legacy_sid_cache(finasu)
     patch_tracepoint_arg_roles(finasu)
     patch_legacy_seccomp_reboot(kernel)
+    patch_kernel_reboot_susfs_hook(kernel)
     return 0
 
 

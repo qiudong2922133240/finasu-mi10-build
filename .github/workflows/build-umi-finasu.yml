@@ -260,6 +260,9 @@ jobs:
           seccomp = Path("kernel/kernel/seccomp.c").read_text()
           assert '#include "../drivers/kernelsu/manager/manager_identity.h"' in seccomp
           assert "is_uid_manager(current_uid().val)" in seccomp
+          reboot = Path("kernel/kernel/reboot.c").read_text()
+          assert "ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);" in reboot
+          assert "ksu_susfs_orig_flow:" in reboot
           PY
           mkdir -p dist
           cp kernel/out/arch/arm64/boot/Image dist/Image
@@ -289,6 +292,7 @@ jobs:
               "finasu_susfs_legacy_sid_cache": True,
               "finasu_susfs_tracepoint_arg_roles": True,
               "finasu_legacy_seccomp_manager_reboot": True,
+              "finasu_legacy_susfs_reboot_dispatch": True,
               "susfs_version": os.environ["SUSFS_VERSION"],
               "susfs_patch_sha256": os.environ["SUSFS_PATCH_SHA256"],
               "susfs_inline": False,
