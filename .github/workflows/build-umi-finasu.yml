@@ -228,6 +228,22 @@ jobs:
           grep -qx '# CONFIG_KSU_HOOK_SUSFS_INLINE is not set' kernel/out/.config
           grep -B1 -F 'ksu_register_syscall_hook(__NR_setresuid' FinaSU/kernel/hook/syscall_hook_manager.c | grep -q 'CONFIG_KSU_HOOK_SUSFS_INLINE'
           grep -B1 -F 'ksu_unregister_syscall_hook(__NR_setresuid' FinaSU/kernel/hook/syscall_hook_manager.c | grep -q 'CONFIG_KSU_HOOK_SUSFS_INLINE'
+          python3 - <<'PY'
+          from pathlib import Path
+          rules = Path("FinaSU/kernel/selinux/rules.c").read_text()
+          assert rules.count("susfs_set_batch_sid();") == 4
+          assert (
+              "ksu_legacy_policy_end(&transaction);\n"
+              "#ifdef CONFIG_KSU_SUSFS\n"
+              "    if (!ret)\n"
+              "        susfs_set_batch_sid();"
+          ) in rules
+          assert (
+              "reset_avc_cache(ksu_legacy_policy_install(&transaction));\n"
+              "#ifdef CONFIG_KSU_SUSFS\n"
+              "    susfs_set_batch_sid();"
+          ) in rules
+          PY
           mkdir -p dist
           cp kernel/out/arch/arm64/boot/Image dist/Image
           cp kernel/out/.config dist/kernel.config
@@ -253,6 +269,7 @@ jobs:
               "manager_certificate_sha256": os.environ["CERT_HASH"],
               "hook_backend": "tracepoint",
               "finasu_susfs_setresuid_dispatcher_hook": True,
+              "finasu_susfs_legacy_sid_cache": True,
               "susfs_version": os.environ["SUSFS_VERSION"],
               "susfs_patch_sha256": os.environ["SUSFS_PATCH_SHA256"],
               "susfs_inline": False,

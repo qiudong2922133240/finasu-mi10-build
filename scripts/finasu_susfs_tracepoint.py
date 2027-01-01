@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Keep the setresuid dispatcher hook active for FinaSU Tracepoint + SUSFS.
+"""Fix FinaSU v2.3.0 Tracepoint + SUSFS startup on legacy SELinux kernels.
 
-FinaSU v2.3.0 registers the setresuid syscall hook only when
-CONFIG_KSU_SUSFS is disabled.  The intent is for a SUSFS Inline build to call
-ksu_handle_setresuid() directly from kernel/sys.c.  The 4.19 SUSFS v2.4.0
-kernel patch used by this project has no such call, so in a Tracepoint build
-the Manager never receives its [ksu_driver] file descriptor and reports that
-the driver is unavailable even though the kernel booted.
+Two independent defects prevent the Manager from receiving its driver fd on
+the 4.19 / legacy-SELinux build:
 
-Narrow the guard to the Inline backend only.  Tracepoint builds, including
-Tracepoint + SUSFS, retain the dispatcher hook.  The edit is idempotent and
-fails if FinaSU changes the two registration sites.
+1. With CONFIG_KSU_SUSFS enabled, FinaSU registers the setresuid dispatcher
+   only for non-SUSFS or Inline builds.  The 4.19 SUSFS v2.4.0 patch has no
+   inline call to ksu_handle_setresuid(), so the hook must stay registered in
+   a Tracepoint build.
+2. The SUSFS SID cache is initialized by susfs_set_batch_sid() only in the
+   non-legacy SELinux branches of kernel/selinux/rules.c.  KSU_LEGACY_SELINUX
+   (selected for this 4.19 tree) skips that call, leaving susfs_zygote_sid at
+   zero.  ksu_handle_setresuid() then returns before granting seccomp access
+   or installing [ksu_driver].
+
+Both edits are narrow, idempotent, and fail closed if the expected anchors are
+not found exactly once.
 
 Usage:
     python3 finasu_susfs_tracepoint.py /path/to/FinaSU
@@ -20,12 +25,8 @@ from pathlib import Path
 import sys
 
 
-def main() -> int:
-    if len(sys.argv) != 2:
-        print(f"usage: {Path(sys.argv[0]).name} FINASU_DIR", file=sys.stderr)
-        return 2
-
-    path = Path(sys.argv[1]) / "kernel" / "hook" / "syscall_hook_manager.c"
+def patch_hook_guards(finasu: Path) -> Path:
+    path = finasu / "kernel" / "hook" / "syscall_hook_manager.c"
     data = path.read_text(encoding="utf-8")
 
     replacements = [
@@ -58,6 +59,72 @@ def main() -> int:
     if data.count("#ifndef CONFIG_KSU_HOOK_SUSFS_INLINE") < 2:
         raise SystemExit(f"[susfs-tracepoint] guard verification failed in {path}")
     print(f"[susfs-tracepoint] setresuid hook enabled for Tracepoint: {path}")
+    return path
+
+
+def patch_legacy_sid_cache(finasu: Path) -> Path:
+    path = finasu / "kernel" / "selinux" / "rules.c"
+    data = path.read_text(encoding="utf-8")
+
+    replacements = [
+        (
+            "#ifdef KSU_LEGACY_SELINUX\n"
+            "    if (!ret)\n"
+            "        reset_avc_cache(ksu_legacy_policy_install(&transaction));\n"
+            "    ksu_legacy_policy_end(&transaction);\n"
+            "#else\n",
+            "#ifdef KSU_LEGACY_SELINUX\n"
+            "    if (!ret)\n"
+            "        reset_avc_cache(ksu_legacy_policy_install(&transaction));\n"
+            "    ksu_legacy_policy_end(&transaction);\n"
+            "#ifdef CONFIG_KSU_SUSFS\n"
+            "    if (!ret)\n"
+            "        susfs_set_batch_sid();\n"
+            "#endif\n"
+            "#else\n",
+        ),
+        (
+            "#ifdef KSU_LEGACY_SELINUX\n"
+            "    reset_avc_cache(ksu_legacy_policy_install(&transaction));\n"
+            "#else\n",
+            "#ifdef KSU_LEGACY_SELINUX\n"
+            "    reset_avc_cache(ksu_legacy_policy_install(&transaction));\n"
+            "#ifdef CONFIG_KSU_SUSFS\n"
+            "    susfs_set_batch_sid();\n"
+            "#endif\n"
+            "#else\n",
+        ),
+    ]
+
+    for old, new in replacements:
+        if new in data:
+            continue
+        if data.count(old) != 1:
+            raise SystemExit(
+                f"[susfs-tracepoint] expected exactly one legacy anchor in {path}, "
+                f"found {data.count(old)}: {old.splitlines()[-1]!r}"
+            )
+        data = data.replace(old, new, 1)
+
+    path.write_text(data, encoding="utf-8")
+
+    if data.count("susfs_set_batch_sid();") != 4:
+        raise SystemExit(
+            f"[susfs-tracepoint] expected 4 batch-SID calls (2 legacy, 2 original) in {path}, "
+            f"found {data.count('susfs_set_batch_sid();')}"
+        )
+    print(f"[susfs-tracepoint] legacy SELinux SID cache initialized: {path}")
+    return path
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(f"usage: {Path(sys.argv[0]).name} FINASU_DIR", file=sys.stderr)
+        return 2
+
+    finasu = Path(sys.argv[1])
+    patch_hook_guards(finasu)
+    patch_legacy_sid_cache(finasu)
     return 0
 
 
