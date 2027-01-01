@@ -1,0 +1,184 @@
+# FinaSU 2.3 Built-In 内核构建工程（小米 10 / umi / MIUI 14）
+
+这套工程解决一件事：**把 FinaSU 2.3 以内核内置（Built-In）方式编进小米 10 的 4.19 内核，同时把 SUSFS v2.4.0 一起编进去，并生成可刷入的内核/AnyKernel3 包和配套的 Manager APK。**
+
+构建组合固定为 **FinaSU 2.3.0 + SUSFS v2.4.0 + Tracepoint 后端**。SUSFS 的 4.19 内核侧补丁已经放在 `patches/susfs-4.19-v2.4.0.patch`，由 workflow 在编译前校验 SHA256 并应用；不启用 SUSFS Inline 后端。
+
+FinaSU 2.3 官方更新说明写得很明确：ARM64 4.19 / 5.4 的 Built-In 是实验性支持，需要用**与设备固件匹配的源码和配置**，并以 Tracepoint 后端编译进内核；预构建 LKM 仍只覆盖列出的 GKI KMI。与 LKM 可在管理器里点更新不同，Built-In 需要自己编译并刷入内核镜像。
+
+## 你的设备和已确认的信息
+
+- 机型代号：`umi`（小米 10）
+- ROM 指纹：`Xiaomi/umi/umi:13/RKQ1.211001.001/V14.0.4.0.TJBCNXM:user/release-keys`
+- 原内核：`Linux version 4.19.157-perf-g35fcd5da188a ... clang 10.0.7`
+- 目录里的 `boot.img`：Android boot header v2，page 4096，kernel 54,837,264 字节，ramdisk 1,330,716 字节，DTB 1,613,904 字节，文件总大小 134,217,728 字节（128 MiB）
+- 用 `tools/repack_boot.py` 把原 kernel/dtb 换回 `boot.img` 验证过：带 `--keep-tail` 输出与原文件逐字节一致；不带 tail 时前缀一致，说明重打包工具和布局解析正确。
+
+小米没有公开 Android 13 / MIUI 14 对应的 4.19.157 内核源码。本工程采用一个已经在小米 10 上维护 stock MIUI 支持的 4.19 内核树作为基座：
+
+- 内核源码：`liyafe1997/kernel_xiaomi_sm8250_mod`，固定使用 `android15-lineage22-mod` 分支加入旧版 SUSFS 之前的提交 `2b79d7cc37945a825c30d6427e5b92a1610b5cdb`，Linux 4.19.325，带 `umi_defconfig` 和 stock MIUI 配置；项目 README 明确写了支持 stock MIUI 与 AOSP Android 11–15。
+- SUSFS：使用 `patches/susfs-4.19-v2.4.0.patch`（SUSFS `v2.4.0`，4.19 版本，来自 XiaoMoDian/Susfs_and_Nomount-patch 镜像），SHA256 为 `341ff4051c895475e58c7997c703ec9aad3ac6176b2ca43e8055fe0d50df82f4`。基座选在旧版 SUSFS 引入之前，避免和新版补丁的文件/函数冲突。
+- FinaSU 源码：`LyraVoid/FinaSU` 的 `v2.3.0` 标签，其 4.19 兼容脚本补了 `pud_sect()/pmd_sect()` 的 4.19 分支。SUSFS 功能层通过 `CONFIG_KSU_SUSFS=y` 启用，系统调用入口仍使用 Tracepoint，不启用 Inline 后端。
+- 因此产物是 **4.19.325 的第三方 MIUI 内核 + FinaSU 2.3 内置 + SUSFS v2.4.0**，不是原厂 4.19.157 内核的字节级重建。FinaSU 对 4.19 的 Built-In 本身仍是实验支持，首次刷入有启动失败的可能，所以下面必须先保留原厂 boot 镜像和回退方法。
+
+## 你需要做的步骤
+
+### 1. 把本目录上传到你的 GitHub 仓库
+
+只需要 `finasu-mi10` 这个目录。关键文件是：
+
+- `.github/workflows/build-umi-finasu.yml`
+- `patches/susfs-4.19-v2.4.0.patch`
+- `patches/SHA256SUMS`
+- `scripts/extract_manager_cert.py`
+- `scripts/finasu_419_compat.py`
+- `README.md`
+- `tools/repack_boot.py`
+- `tools/extract_boot_dtb.py`
+- `零基础教程.md`
+
+**第一次操作请直接照 [`零基础教程.md`](零基础教程.md) 一节一节做**，里面把 GitHub 登录、上传、运行、下载、刷机和救砖拆成了可直接复制的命令。手机阅读或打印可以用 [`零基础教程.pdf`](零基础教程.pdf)，网页版是 [`零基础教程.html`](零基础教程.html)。
+
+`.github/workflows/` 的目录结构必须在仓库里保持原样，否则 GitHub 不会识别工作流。
+
+交叉编译在 GitHub 的云端 Ubuntu 机器上进行。本机用 `git`/`gh` 上传并触发构建，或者用浏览器上传；具体步骤见 `零基础教程.md`。
+
+### 2. 在 GitHub Actions 里运行构建
+
+1. 打开仓库 → **Actions**。
+2. 选择 **Build FinaSU 2.3 for Xiaomi Mi 10 (umi)**。
+3. 点 **Run workflow**，分支选默认分支（`main` 即可）。
+4. 等待约 30–60 分钟。第一次运行会下载 Clang r416183b 工具链（数 GB）并编译 Linux 4.19 内核。
+
+完成后在本次运行页面的 **Artifacts** 下载 `FinaSU-2.3-umi-MIUI-SUSFS-built`，解压后会得到：
+
+- `FinaSU-2.3-umi-MIUI-SUSFS-AnyKernel3.zip`：推荐用这个刷入（recovery 可用时）
+- `Image`：内核镜像；没有 recovery 时用下面的 Windows 重打包路线
+- `FinaSU-manager.apk`：与源码/签名匹配的 FinaSU 2.3 管理器
+- `kernel.config`、`kernel.release`、`build-info.json`
+- `SHA256SUMS`
+
+`build-info.json` 会记录实际使用的 kernel commit、FinaSU commit、Manager APK 的 SHA256、签名证书摘要、SUSFS 版本与补丁 SHA256，便于核对或排错。
+
+### 3. 先恢复原厂 boot（从 APatch 切换时尤其重要）
+
+本工程构建的是 FinaSU 内置内核。APatch 使用的是它自己的 KernelPatch；两套内核补丁不要叠加。建议顺序：
+
+1. 确认你手上有一份**当前固件 V14.0.4.0.TJBCNXM 的原厂 `boot.img`**。目录根部的 `boot.img` 如果是你在装 APatch 之前备份的原厂镜像，可以直接用它；如果不确定，就从同版本 ROM 包中提取 `boot.img`。
+2. 解开 bootloader 锁是前提（你之前用 APatch，通常已经解锁）。
+3. 手机进入 fastboot：
+   ```powershell
+   adb reboot bootloader
+   fastboot devices
+   fastboot flash boot boot.img
+   fastboot reboot
+   ```
+   如果 `fastboot flash boot` 报分区不存在，再试 `boot_a`（小米 10 通常是 A-only 的 `boot`）。
+4. 开机确认已回到未 root 状态，卸载 APatch（FinaSU Manager 之后单独安装）。`/data/adb/modules` 里旧 APatch 模块是否保留由你决定，建议先逐个确认兼容性，不要在首次测试时一次性加载全部旧模块。
+
+> 本步骤只是把 boot 分区的 kernel 恢复原厂，数据分区不会因此被擦除。不要执行 `fastboot erase` 或 `fastboot -w`。
+
+### 4. 刷入 FinaSU 内置内核
+
+#### 路线 A：有 TWRP / OrangeFox recovery（推荐）
+
+1. 把 `FinaSU-2.3-umi-MIUI-SUSFS-AnyKernel3.zip` 放到手机存储。
+2. 进 recovery → Install → 选择这个 zip → 滑动刷入。
+3. 重启系统。AnyKernel3 会保留你设备上现有的原厂 DTB 和 ramdisk，只替换 kernel；本工程没有修改 DTB。
+
+#### 路线 B：只有 fastboot（Windows 本地重打包 boot）
+
+把下载的 artifact 解压，把其中的 `dist` 文件夹放到本工程目录 `finasu-mi10` 下。然后在 `finasu-mi10` 目录里用脚本把生成的 `Image` 塞回原厂 `boot.img`，保留原厂 DTB 与 ramdisk：
+
+```powershell
+cd finasu-mi10
+python tools\extract_boot_dtb.py ..\boot.img ..\dtb-stock.bin
+python tools\repack_boot.py ..\boot.img dist\Image ..\dtb-stock.bin dist\boot-finasu.img
+```
+
+然后：
+
+```powershell
+adb reboot bootloader
+fastboot flash boot dist\boot-finasu.img
+fastboot reboot
+```
+
+如果 `python` 不在 PATH，把命令里的 `python` 换成 `D:\Tools\Python313\python.exe`。`repack_boot.py` 默认不复制旧镜像尾部的 AVB 签名，因为签名已经不对应新的 kernel；bootloader 解锁状态下这不会妨碍启动。刷入前再次确认 `..\boot.img` 是原厂镜像，而不是某个已经打过补丁的镜像。
+
+### 5. 开机验证
+
+首次开机可能比平时慢，耐心等几分钟。进系统后：
+
+1. 安装 `FinaSU-manager.apk`（`adb install -r dist\FinaSU-manager.apk` 或直接拷贝到手机安装）。
+2. 打开 FinaSU Manager，首页/安装页应能识别到内核驱动，驱动版本应显示为内置（Built-In），而不是 LKM。
+3. 看 Manager 首页的 SUSFS 状态行/Hook type：应能检测到内核侧 SUSFS v2.4.0，Hook type 为 Tracepoint（不是 SUSFS Inline）。进入 SUSFS 相关设置应能看到 SUSFS 功能开关；如果没有这一行，说明 SUSFS 内核实现没有编进去或没有检测到。
+4. 给需要的 App 授权 root 后测试：
+   ```powershell
+   adb shell su -c id
+   ```
+   应返回 `uid=0(root)`。
+5. 如果手机能正常开机但没有 root，先看 FinaSU Manager 是否提示内核版本/驱动状态；再回到 Actions 日志确认 `Verify and collect build outputs` 步骤通过（里面会检查 `KernelSU version` 字符串、`susfs_add_sus_type` 符号和 FinaSU/SUSFS 配置）。
+6. 如果 root 正常但找不到 SUSFS 开关，核对 `kernel.config` 里 `CONFIG_KSU_SUSFS=y` 和 `CONFIG_THREAD_INFO_IN_TASK=y`，并确认 `build-info.json` 的 `susfs_version` 为 `v2.4.0`。
+
+内置版的后续更新方式：**重新运行本 workflow，重新刷入新内核**。不要在内置版上使用管理器的 LKM“更新驱动”功能来替换内核驱动；官方更新说明也要求 Built-In 用户重新编译并刷入内核镜像。
+
+## 变砖/不开机的恢复
+
+1. 长按电源 + 音量下进入 fastboot。
+2. 刷回原厂 boot：
+   ```powershell
+   fastboot flash boot boot.img
+   fastboot reboot
+   ```
+3. 如果 fastboot 仍有响应，这样即可恢复原来的内核；恢复后可正常进系统并重新安装 APatch 或继续调试 FinaSU。
+4. 如果 fastboot 也进不去，再尝试长按电源 10 秒强制重启、或进 recovery 清除导致冲突的模块目录；不要先清数据分区。
+
+请保留原厂 `boot.img` 的副本，不要把它覆盖成 `boot-finasu.img`。
+
+## 这个 workflow 具体做了什么
+
+1. 在 Ubuntu 22.04 runner 上安装 4.19 内核构建依赖和 ARM64/ARM32 交叉汇编工具。
+2. 下载 LineageOS 的 Clang r416183b 工具链，使用其中的 `clang`、`ld.lld`、`llvm-nm`、`llvm-ar` 等。
+3. 拉取 liyafe 的 4.19 小米 10 内核树（固定到 commit `2b79d7cc...`）和 FinaSU 2.3.0 源码。
+4. 先运行 `strip_legacy_ksu_hooks.py`，把基座内核树里遗留的手动 KernelSU 钩子（`CONFIG_KSU` 裸标记）停用；再运行 `FinaSU/kernel/setup.sh` 把 `drivers/kernelsu` 接入内核树，并运行 `finasu_419_compat.py` 修补 4.19 的 `pud_sect()/pmd_sect()` 兼容问题。FinaSU 2.3 使用 Tracepoint 后端，这些旧钩子没有对应实现，不先停用会在 vmlinux 链接时出现 `undefined symbol: ksu_handle_*`。
+5. 校验并应用项目内的 `patches/susfs-4.19-v2.4.0.patch`（SUSFS v2.4.0 的 4.19 内核补丁）。
+6. 下载官方 FinaSU 2.3.0 APK，校验 SHA256，提取其 V2/V3 签名证书的 DER 大小与 SHA256。
+7. 用 `umi_defconfig`，打开 `CONFIG_KSU=y`、`CONFIG_KSU_HOOK_TRACEPOINT=y`、`CONFIG_KSU_SUSFS=y` 及其所有功能子项，同时保持 `CONFIG_KSU_HOOK_SUSFS_INLINE` 关闭；另外打开 `CONFIG_KPROBES=y`、`CONFIG_FTRACE=y`、`CONFIG_FTRACE_SYSCALLS=y`、`CONFIG_KALLSYMS_ALL=y`、`CONFIG_EXT4_FS=y`、`CONFIG_TMPFS=y`，并应用 liyafe 的 MIUI 配置项。
+8. 执行 `headers_install`，生成 FinaSU preinit runner 需要的 `linux/unistd.h`。
+9. 用 `LLVM=1`、`ld.lld` 编译 `Image`，传入：
+   - `KSU_REQUIRE_PREINIT=1`
+   - `KSU_EXPECTED_SIZE2` / `KSU_EXPECTED_HASH2`（来自 Manager APK 证书）
+   - `KSU_SECOND_SIGNATURE_RELEASE=1`
+10. 检查 `Image`/`System.map`/配置：包含 `KernelSU version` 字符串、`susfs_add_sus_type` 符号、`CONFIG_KSU_SUSFS=y` 和 Tracepoint 后端，preinit runner 已生成。
+11. 打包 AnyKernel3（只放 `Image`，不使用自定义 DTB），上传产物。
+
+工作流的关键点说明：
+
+- **为什么需要 `headers_install`**：FinaSU 2.3 的 preinit runner 编译时包含 `linux/unistd.h`，并链接成静态 ELF。缺少该头文件时 Kbuild 会直接报错，或者在没有 `KSU_REQUIRE_PREINIT=1` 时静默跳过 preinit。
+- **为什么用 `ld.lld`**：preinit runner 的链接参数里有 `-z noseparate-code`，GNU ld 不识别；liyafe 原始 `build.sh` 用 GNU ld，直接照搬会在 preinit 步骤失败，所以这里使用 LLVM 工具链。
+- **为什么传证书摘要**：FinaSU 内核会校验 Manager APK 的签名。默认槽位里是上游 KernelSU 的签名，本工程把 FinaSU 官方 APK 的证书放进第二签名槽位，管理器才能被内核识别。
+- **为什么只放 `Image`**：AnyKernel3 在目标设备上会解出当前 boot 的原厂 DTB，并在没有自带 dtb 时保留它；这样 MIUI 14 的显示、触控等设备树配置继续沿用原厂数据。工作流不修改 DTB，也不修改 ramdisk。
+- **SUSFS 是怎么进来的**：SUSFS 的功能层（`CONFIG_KSU_SUSFS`）和系统调用入口（Hook 后端）是两件事。这里源码里已有 SUSFS v2.4.0 的内核实现和 FinaSU 的 SUSFS 接口，入口仍用 Tracepoint，因此开 `KSU_SUSFS` 的同时保持 `KSU_HOOK_SUSFS_INLINE` 关闭。基座固定在加入旧版 SUSFS 之前的提交，避免两套 `fs/susfs.c` 冲突。
+- **为什么不用 SUSFS Inline**：Inline 依赖一套固定版本的 SUSFS 补丁里额外提供的 `ksu_handle_*` 入口，FinaSU 2.3 对 4.19 Built-In 的文档和选项以 Tracepoint 为默认兼容路径；本工程选择官方文档明确支持的 Tracepoint + SUSFS 组合。
+
+## 构建失败时看哪里
+
+在 Actions 运行页面展开失败的步骤。常见的定位点：
+
+- `Configure the kernel`：看是否有 `CONFIG_KSU` / `CONFIG_KSU_HOOK_TRACEPOINT` / `CONFIG_KSU_SUSFS*` 的断言失败，或 `olddefconfig` 把某些 MIUI 配置项丢掉。
+- `Apply SUSFS v2.4.0 kernel patch`：先看是不是停在 `sha256sum -c`（`patches` 没上传完整），或 `git apply` 报文件已存在/上下文冲突（说明 `KERNEL_REF` 不是预 SUSFS 的提交）。
+- `Install UAPI headers`：检查 `out/usr/include/linux/unistd.h` 是否生成。
+- `Build the kernel Image`：4.19 老代码配新 Clang 时容易出现 `-Werror` 警告；当前已通过 `KCFLAGS="-Wno-error=unknown-warning-option"` 放开了未知警告选项，如果还有具体警告导致失败，根据日志里的 `-Werror=...` 改成对应的 `-Wno-error=...` 再重跑。
+- `ld.lld: error: undefined symbol: ksu_handle_faccessat`、`ksu_vfs_read_hook`、`ksu_handle_stat`、`ksu_handle_execveat*`、`ksu_handle_devpts`、`ksu_input_hook`：这是基座内核自带的旧 manual-hook 调用，FinaSU 2.3 的 Tracepoint 后端不定义这些符号。确认 workflow 的 `Integrate FinaSU into the kernel tree` 步骤在 `setup.sh` 之前执行了 `python3 "$GITHUB_WORKSPACE/scripts/strip_legacy_ksu_hooks.py" "$PWD"`。
+- `Verify and collect build outputs`：这里的 `strings Image | grep "KernelSU version"` 如果失败，说明内核里没有编进 FinaSU 或走到 LKM 分支；先核对配置断言和 `setup.sh` 的输出。
+
+如果构建成功、刷入后开机失败，按上面的恢复步骤回退，并保留 Actions 的 `build-info.json` 和日志，便于判断是 FinaSU 兼容问题、内核配置问题还是基座内核与 MIUI 14 的适配问题。
+
+## 已知限制
+
+- FinaSU 2.3 的 ARM64 4.19 Built-In 被官方标为**实验性**，兼容性取决于具体内核树；本目录把流程和配置固定下来，但当前环境没有真机可做启动验证。
+- 内核基座是第三方维护的 `4.19.325` MIUI 分支，不是从小米未公开的 `4.19.157` 源码树编译；基座本身的 MIUI 适配质量会影响结果。
+- 工作流使用官方 FinaSU 2.3.0 APK 的签名做校验。如果官方随后替换了同版本 APK 文件（签名或 SHA256 变化），需要同步更新 `MANAGER_URL`/`MANAGER_SHA256`，或重新运行 `extract_manager_cert.py` 核对证书。
+- SUSFS 内核实现使用的是 v2.4.0 的 4.19 补丁，能通过文本应用和符号/配置检查，但还没有在真机上验证启动与全部功能是否都正常；它和基座内核、MIUI 14 的兼容性仍需首次刷机确认。
+- 该工程启用内置 root 与 SUSFS v2.4.0（Tracepoint 后端），未包含 SUSFS Inline、KernelSU 的 LKM 更新、自定义 DTB 修改或 MIUI 专属调参；需要这些能力时应先在当前基座上另行验证。
