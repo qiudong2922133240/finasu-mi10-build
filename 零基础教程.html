@@ -289,6 +289,9 @@ strong { color: #0f172a; }
 <main>
 <p>适用设备：小米 10（代号 <code>umi</code>），MIUI 14，Android 13，固件 <code>V14.0.4.0.TJBCNXM</code>。</p>
 <p>这份教程只做一件事：<strong>借 GitHub 的免费云端电脑，把 FinaSU 2.3 和 SUSFS v2.4.0 一起编译进一个新内核，再把这个内核刷进你的手机。</strong></p>
+<blockquote>
+<p><strong>当前已完成的状态</strong>：本工程的 v4 内核已经在小米 10 上刷入并验证成功。Manager 首页显示 <strong>“工作中 / Built-In / 33493-7”</strong>，内核 <code>4.19.325-perf+</code>，内核完整版本 <code>v2.3.0-34e9932b@HEAD</code>，钩子 <code>Tracepoint Syscall Redirect</code>，不再出现“获取 Root 失败!”。已验证的镜像名是 <code>boot-finasu-v4.img</code>。如果手机已经刷好它，直接从下面的第 7 节开始验证即可，不用重复编译和刷机。</p>
+</blockquote>
 <p>本次构建用的是 <strong>FinaSU 2.3 + SUSFS v2.4.0 + Tracepoint 后端</strong>：SUSFS 的内核侧补丁已经放进 <code>patches</code> 文件夹，GitHub Actions 会在编译前自动应用，不需要你以后再单独弄一次。<code>InLine</code> 后端不启用。</p>
 <hr />
 <h2 id="sec-1">0. 先用一分钟看懂整个流程</h2>
@@ -583,20 +586,11 @@ adb install -r C:\Users\Administrator\Desktop\FinaSU\finasu-mi10\dist\FinaSU-man
 <p>手机上点开 <strong>FinaSU</strong>。</p>
 <ol>
 <li>首次打开若询问通知权限，点允许。</li>
-<li>看首页/安装页的内核驱动状态，应该识别到 Built-In 驱动；版本号显示 Built-In 而不是 LKM。</li>
-<li>如果首页提示需要安装/更新驱动，<strong>不要点 LKM 更新</strong>。Built-In 版的驱动来自你刚刷进去的内核。</li>
+<li>首页应该显示 <strong>“工作中”</strong> 和 <strong>“Built-In”</strong>，版本为 <code>33493-7</code>。如果首页提示“发现新版本 2.3.1，点击升级!”，先不要点升级；本工程固定验证的是 2.3.0。</li>
+<li>看内核信息：内核版本 <code>4.19.325-perf+</code>，内核完整版本 <code>v2.3.0-34e9932b@HEAD</code>，钩子类型 <code>Tracepoint Syscall Redirect</code>。首页不应出现红色 <strong>“获取 Root 失败!”</strong>。</li>
+<li>不要用 <code>adb shell su -c id</code> 作为唯一判断标准：在已经验证成功的这台手机上，系统并没有给 adb shell 暴露 <code>su</code> 命令，执行它会显示 <code>su: inaccessible or not found</code>，但 FinaSU Manager 的 Root shell 已经能正常工作。要测试授权，可以在 FinaSU 的“超级用户”页给一个测试 App 授权，然后打开该 App 验证；Manager 首页能读出驱动版本、内核版本和 <code>Susfs Status</code> 结果，本身也说明 Root shell 已经可用。</li>
+<li>如果仍然出现“获取 Root 失败!”：先确认刷的是包含四项兼容修复的最新 v4 内核 <code>dist\boot-finasu-v4.img</code>，再看 <code>build-info.json</code> 里 <code>hook_backend</code> 是否为 <code>tracepoint</code>、<code>finasu_legacy_seccomp_manager_reboot</code> 是否为 <code>true</code>，以及 <code>susfs_version</code> 是否为 <code>v2.4.0</code>。四项修复分别是：SUSFS 下 setresuid 钩子被跳过、legacy SELinux 缺 <code>susfs_set_batch_sid()</code>、Tracepoint 调用时 old/new UID 参数颠倒、以及 4.19 上 seccomp 缓存为空导致 Manager 子进程 <code>ksud</code> 无法安装驱动 fd。</li>
 </ol>
-<p>回到 PowerShell 测试 root：</p>
-<pre><code class="language-powershell">adb shell su -c id
-</code></pre>
-<ul>
-<li>如果手机弹出&quot;是否允许 Shell 使用超级用户权限&quot;，点 <strong>允许</strong>。</li>
-<li>成功时输出类似：</li>
-</ul>
-<pre><code class="language-text">uid=0(root) gid=0(root) groups=0(root) context=u:r:su:s0
-</code></pre>
-<p>如果输出 <code>Permission denied</code>，打开 FinaSU → 超级用户，找到 Shell 或 <code>com.android.shell</code>，把开关打开，再执行一次。</p>
-<p>如果输出 <code>su: not found</code>，说明内核里的 FinaSU 没被识别到：先确认刷的是 <code>dist\boot-finasu.img</code> 而不是原厂 <code>boot.img</code>；再回看 Actions 日志里的 <code>Verify and collect build outputs</code> 是否通过。构建产物中的 <code>build-info.json</code> 应记录 <code>hook_backend: tracepoint</code>。</p>
 <hr />
 <h2 id="sec-9">8. 开不了机怎么恢复</h2>
 <p>手机黑屏、卡在开机动画或反复重启时：</p>
@@ -685,8 +679,8 @@ Expand-Archive platform-tools.zip -DestinationPath .
 <td>按第 8 节刷回原厂 <code>boot.img</code>；不要把原厂 <code>boot.img</code> 覆盖掉</td>
 </tr>
 <tr>
-<td>FinaSU 里显示驱动未工作</td>
-<td>确认刷入的是 <code>boot-finasu.img</code>，且产物里 <code>build-info.json</code> 的 <code>hook_backend</code> 是 <code>tracepoint</code>；把管理器卸载重装一次试</td>
+<td>FinaSU 显示“获取 Root 失败!”</td>
+<td>确认刷入的是包含四项修复的最新 <code>boot-finasu-v4.img</code>；核对 <code>build-info.json</code> 的 <code>hook_backend</code> 为 <code>tracepoint</code>、<code>finasu_legacy_seccomp_manager_reboot</code> 为 <code>true</code>。不要只看 <code>adb shell su</code>，它在实际验证成功的手机上也可能提示 <code>su: inaccessible or not found</code></td>
 </tr>
 </tbody>
 </table>
