@@ -118,7 +118,7 @@ fastboot reboot
    adb shell su -c id
    ```
    应返回 `uid=0(root)`。
-5. 如果手机能正常开机但 Manager 显示“不支持”或“驱动不可用”，回到 Actions 日志确认 `Verify and collect build outputs` 步骤通过（里面会检查 `KernelSU version` 字符串、`susfs_add_sus_type` 符号、FinaSU/SUSFS 配置，以及 4.19 legacy SELinux 路径中的 SUSFS SID 初始化）。已确认有两个会共同导致该现象的问题：一是启用 SUSFS 后 setresuid dispatcher 钩子没有注册，二是 legacy SELinux 的 `kernel/selinux/rules.c` 分支漏调 `susfs_set_batch_sid()`，导致 `susfs_zygote_sid` 为 0。两者都需要最新版 workflow 重新构建并刷入新内核才会生效。另查 Manager 包名是否为 `me.yuki.fina`，以及是否安装的 `FinaSU-manager.apk` 与内核证书匹配。
+5. 如果手机能正常开机但 Manager 显示“不支持”或“驱动不可用”，回到 Actions 日志确认 `Verify and collect build outputs` 步骤通过（里面会检查 `KernelSU version` 字符串、`susfs_add_sus_type` 符号、FinaSU/SUSFS 配置、legacy SELinux 路径中的 SUSFS SID 初始化，以及 Tracepoint 后端下 setresuid 参数顺序）。已确认有三个会共同导致该现象的问题：一是启用 SUSFS 后 setresuid dispatcher 钩子没有注册，二是 legacy SELinux 的 `kernel/selinux/rules.c` 分支漏调 `susfs_set_batch_sid()`，导致 `susfs_zygote_sid` 为 0，三是 `kernel/hook/setuid_hook.c` 的 SUSFS 分支按 Inline 后端的调用约定把第一个参数当新 UID，但 Tracepoint 桥是在 `setresuid` 之后以 `(old_uid, new_uid, new_uid)` 调用它，导致新旧 UID 颠倒、Manager UID 永远识别不到。三者都需要最新版 workflow 重新构建并刷入新内核才会生效。另查 Manager 包名是否为 `me.yuki.fina`，以及是否安装的 `FinaSU-manager.apk` 与内核证书匹配。
 6. 如果 root 正常但找不到 SUSFS 开关，核对 `kernel.config` 里 `CONFIG_KSU_SUSFS=y` 和 `CONFIG_THREAD_INFO_IN_TASK=y`，并确认 `build-info.json` 的 `susfs_version` 为 `v2.4.0`。
 
 内置版的后续更新方式：**重新运行本 workflow，重新刷入新内核**。不要在内置版上使用管理器的 LKM“更新驱动”功能来替换内核驱动；官方更新说明也要求 Built-In 用户重新编译并刷入内核镜像。
@@ -141,7 +141,7 @@ fastboot reboot
 1. 在 Ubuntu 22.04 runner 上安装 4.19 内核构建依赖和 ARM64/ARM32 交叉汇编工具。
 2. 下载 LineageOS 的 Clang r416183b 工具链，使用其中的 `clang`、`ld.lld`、`llvm-nm`、`llvm-ar` 等。
 3. 拉取 liyafe 的 4.19 小米 10 内核树（固定到 commit `2b79d7cc...`）和 FinaSU 2.3.0 源码。
-4. 先运行 `strip_legacy_ksu_hooks.py`，把基座内核树里遗留的手动 KernelSU 钩子（`CONFIG_KSU` 裸标记）停用；再运行 `FinaSU/kernel/setup.sh` 把 `drivers/kernelsu` 接入内核树，并运行 `finasu_419_compat.py` 修补 4.19 的 `pud_sect()/pmd_sect()` 兼容问题。最后运行 `finasu_susfs_tracepoint.py`：把 setresuid 钩子的跳过条件从“只要启用 SUSFS 就跳过”收窄为“只有 SUSFS Inline 才跳过”，并在 `kernel/selinux/rules.c` 的两个 `KSU_LEGACY_SELINUX` 分支补调 `susfs_set_batch_sid()`，让 4.19 legacy SELinux 路径也会初始化 zygote/Manager 相关 SID 缓存；脚本对锚点做精确校验并且可重复执行。
+4. 先运行 `strip_legacy_ksu_hooks.py`，把基座内核树里遗留的手动 KernelSU 钩子（`CONFIG_KSU` 裸标记）停用；再运行 `FinaSU/kernel/setup.sh` 把 `drivers/kernelsu` 接入内核树，并运行 `finasu_419_compat.py` 修补 4.19 的 `pud_sect()/pmd_sect()` 兼容问题。最后运行 `finasu_susfs_tracepoint.py`：把 setresuid 钩子的跳过条件从“只要启用 SUSFS 就跳过”收窄为“只有 SUSFS Inline 才跳过”；在 `kernel/selinux/rules.c` 的两个 `KSU_LEGACY_SELINUX` 分支补调 `susfs_set_batch_sid()`，让 4.19 legacy SELinux 路径也会初始化 zygote/Manager 相关 SID 缓存；并修正 `kernel/hook/setuid_hook.c`：Tracepoint 后端在 syscall 之后传入 `(old_uid, new_uid, new_uid)`，而 SUSFS 分支误按 Inline 的 syscall 之前约定把 `ruid` 当新 UID，脚本为 Tracepoint 构建把 old/new 角色改正确，同时保留 Inline 原逻辑。脚本对锚点做精确校验并且可重复执行。
 5. 校验并应用项目内的 `patches/susfs-4.19-v2.4.0.patch`（SUSFS v2.4.0 的 4.19 内核补丁）。
 6. 下载官方 FinaSU 2.3.0 APK，校验 SHA256，提取其 V2/V3 签名证书的 DER 大小与 SHA256。
 7. 用 `umi_defconfig`，打开 `CONFIG_KSU=y`、`CONFIG_KSU_HOOK_TRACEPOINT=y`、`CONFIG_KSU_SUSFS=y` 及其所有功能子项，同时保持 `CONFIG_KSU_HOOK_SUSFS_INLINE` 关闭；另外打开 `CONFIG_KPROBES=y`、`CONFIG_FTRACE=y`、`CONFIG_FTRACE_SYSCALLS=y`、`CONFIG_KALLSYMS_ALL=y`、`CONFIG_EXT4_FS=y`、`CONFIG_TMPFS=y`，并应用 liyafe 的 MIUI 配置项。
@@ -161,7 +161,7 @@ fastboot reboot
 - **为什么只放 `Image`**：AnyKernel3 在目标设备上会解出当前 boot 的原厂 DTB，并在没有自带 dtb 时保留它；这样 MIUI 14 的显示、触控等设备树配置继续沿用原厂数据。工作流不修改 DTB，也不修改 ramdisk。
 - **SUSFS 是怎么进来的**：SUSFS 的功能层（`CONFIG_KSU_SUSFS`）和系统调用入口（Hook 后端）是两件事。这里源码里已有 SUSFS v2.4.0 的内核实现和 FinaSU 的 SUSFS 接口，入口仍用 Tracepoint，因此开 `KSU_SUSFS` 的同时保持 `KSU_HOOK_SUSFS_INLINE` 关闭。基座固定在加入旧版 SUSFS 之前的提交，避免两套 `fs/susfs.c` 冲突。
 - **为什么不用 SUSFS Inline**：Inline 依赖一套固定版本的 SUSFS 补丁里额外提供的 `ksu_handle_*` 入口，FinaSU 2.3 对 4.19 Built-In 的文档和选项以 Tracepoint 为默认兼容路径；本工程选择官方文档明确支持的 Tracepoint + SUSFS 组合。
-- **为什么额外修 setresuid 钩子和 legacy SID 缓存**：FinaSU 2.3.0 源码在 `CONFIG_KSU_SUSFS=y` 时会跳过 `__NR_setresuid` 的 dispatcher 注册，默认假设 SUSFS 内核补丁会在 `kernel/sys.c` 直接调用 `ksu_handle_setresuid()`。本工程使用的 4.19 SUSFS v2.4.0 内核补丁没有这个调用，而构建又是 Tracepoint 后端、不是 SUSFS Inline，所以必须保留 dispatcher 注册。另一个问题是 `kernel/selinux/rules.c` 只在非 legacy 的 `#else` 分支调用 `susfs_set_batch_sid()`；4.19 这颗内核走 `KSU_LEGACY_SELINUX`，导致 `susfs_zygote_sid` 一直为 0，`ksu_handle_setresuid()` 会在识别 zygote 域时提前返回，zygote 切换到 Manager UID 时既不会放开 `__NR_reboot` 的 seccomp 缓存，也不会安装 `[ksu_driver]` fd。`finasu_susfs_tracepoint.py` 同时修复这两处，构建前校验锚点和调用次数，避免再次出现“内核已启动但 Manager 显示驱动不可用”。
+- **为什么额外修 setresuid 钩子、legacy SID 缓存和参数顺序**：FinaSU 2.3.0 源码在 `CONFIG_KSU_SUSFS=y` 时会跳过 `__NR_setresuid` 的 dispatcher 注册，默认假设 SUSFS 内核补丁会在 `kernel/sys.c` 直接调用 `ksu_handle_setresuid()`。本工程使用的 4.19 SUSFS v2.4.0 内核补丁没有这个调用，而构建又是 Tracepoint 后端、不是 SUSFS Inline，所以必须保留 dispatcher 注册。另一个问题是 `kernel/selinux/rules.c` 只在非 legacy 的 `#else` 分支调用 `susfs_set_batch_sid()`；4.19 这颗内核走 `KSU_LEGACY_SELINUX`，导致 `susfs_zygote_sid` 一直为 0，`ksu_handle_setresuid()` 会在识别 zygote 域时提前返回，zygote 切换到 Manager UID 时既不会放开 `__NR_reboot` 的 seccomp 缓存，也不会安装 `[ksu_driver]` fd。最后，SUSFS 版 `ksu_handle_setresuid()` 原实现假设调用发生在 syscall 之前且第一个参数是新 UID（Inline 约定），而 Tracepoint 桥接实际在 syscall 之后以 `(old_uid, new_uid, new_uid)` 调用；脚本为 Tracepoint 构建改为 `old_uid = ruid`、`new_uid = euid`，使 Manager UID 能被正确识别。`finasu_susfs_tracepoint.py` 同时修复这三处，构建前校验锚点和调用次数，避免再次出现“内核已启动但 Manager 显示驱动不可用”。
 
 ## 构建失败时看哪里
 
@@ -182,5 +182,5 @@ fastboot reboot
 - 内核基座是第三方维护的 `4.19.325` MIUI 分支，不是从小米未公开的 `4.19.157` 源码树编译；基座本身的 MIUI 适配质量会影响结果。
 - 工作流使用官方 FinaSU 2.3.0 APK 的签名做校验。如果官方随后替换了同版本 APK 文件（签名或 SHA256 变化），需要同步更新 `MANAGER_URL`/`MANAGER_SHA256`，或重新运行 `extract_manager_cert.py` 核对证书。
 - SUSFS 内核实现使用的是 v2.4.0 的 4.19 补丁，能通过文本应用和符号/配置检查，但还没有在真机上验证启动与全部功能是否都正常；它和基座内核、MIUI 14 的兼容性仍需首次刷机确认。
-- 已在一台小米 10（umi，Android 13/MIUI 14，4.19.157 原厂基座）上刷入验证：内核能启动并显示 `4.19.325-perf+`，说明第三方 4.19.325 内核树可以启动。第一版产物仍出现 Manager 驱动不可用；日志和源码追踪到 legacy SELinux 路径缺少 SUSFS SID 初始化，已在本 README 对应的最新 workflow 中修复，尚待重新构建、刷入后验证 root 与 SUSFS 全部功能。
+- 已在一台小米 10（umi，Android 13/MIUI 14，4.19.157 原厂基座）上刷入验证：内核能启动并显示 `4.19.325-perf+`，说明第三方 4.19.325 内核树可以启动。第一版产物仍出现 Manager 驱动不可用，已定位到 Tracepoint+SUSFS 下 setresuid 的三个兼容问题：钩子被跳过、legacy SELinux 缺 `susfs_set_batch_sid()`、syscall 后调用的 old/new UID 参数颠倒；最新 workflow 已修复，尚待重新构建、刷入后验证 root 与 SUSFS 全部功能。
 - 该工程启用内置 root 与 SUSFS v2.4.0（Tracepoint 后端），未包含 SUSFS Inline、KernelSU 的 LKM 更新、自定义 DTB 修改或 MIUI 专属调参；需要这些能力时应先在当前基座上另行验证。

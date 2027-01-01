@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fix FinaSU v2.3.0 Tracepoint + SUSFS startup on legacy SELinux kernels.
 
-Two independent defects prevent the Manager from receiving its driver fd on
+Three independent defects prevent the Manager from receiving its driver fd on
 the 4.19 / legacy-SELinux build:
 
 1. With CONFIG_KSU_SUSFS enabled, FinaSU registers the setresuid dispatcher
-   only for non-SUSFS or Inline builds.  The 4.19 SUSFS v2.4.0 patch has no
+   only for non-SUSFS or Inline builds.  The 4.19 SUSFS kernel patch has no
    inline call to ksu_handle_setresuid(), so the hook must stay registered in
    a Tracepoint build.
 2. The SUSFS SID cache is initialized by susfs_set_batch_sid() only in the
@@ -13,8 +13,14 @@ the 4.19 / legacy-SELinux build:
    (selected for this 4.19 tree) skips that call, leaving susfs_zygote_sid at
    zero.  ksu_handle_setresuid() then returns before granting seccomp access
    or installing [ksu_driver].
+3. The SUSFS branch of ksu_handle_setresuid() was written for a pre-syscall
+   Inline call: its first parameter is the new uid and old uid is read from
+   current_uid().  The Tracepoint bridge calls it *after* setresuid with
+   (old_uid, new_uid, new_uid), so the SUSFS helper receives the two uids
+   reversed and never recognizes the Manager uid.  Correct the argument roles
+   only for the Tracepoint build; keep the original Inline semantics.
 
-Both edits are narrow, idempotent, and fail closed if the expected anchors are
+All edits are narrow, idempotent, and fail closed if the expected anchors are
 not found exactly once.
 
 Usage:
@@ -117,6 +123,63 @@ def patch_legacy_sid_cache(finasu: Path) -> Path:
     return path
 
 
+def patch_tracepoint_arg_roles(finasu: Path) -> Path:
+    path = finasu / "kernel" / "hook" / "setuid_hook.c"
+    data = path.read_text(encoding="utf-8")
+
+    old = (
+        "#ifdef CONFIG_KSU_SUSFS\n"
+        "    uid_t old_uid = current_uid().val;\n"
+        "\n"
+        "    if (susfs_is_current_zygote_domain())\n"
+        "        ksu_handle_susfs_setresuid(old_uid, ruid, false);\n"
+        "    else if (susfs_is_current_zygote_next_domain())\n"
+        "        ksu_handle_susfs_setresuid(old_uid, ruid, true);\n"
+        "    else\n"
+        "        return 0;\n"
+        "\n"
+        "    ksu_uts_view_on_setresuid(old_uid, ruid);\n"
+        "    return 0;\n"
+        "#else\n"
+    )
+    new = (
+        "#ifdef CONFIG_KSU_SUSFS\n"
+        "#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE\n"
+        "    uid_t old_uid = current_uid().val;\n"
+        "    uid_t new_uid = ruid;\n"
+        "#else\n"
+        "    /* Tracepoint bridge invokes us after setresuid: ruid=old, euid=new. */\n"
+        "    uid_t old_uid = ruid;\n"
+        "    uid_t new_uid = euid;\n"
+        "#endif\n"
+        "\n"
+        "    if (susfs_is_current_zygote_domain())\n"
+        "        ksu_handle_susfs_setresuid(old_uid, new_uid, false);\n"
+        "    else if (susfs_is_current_zygote_next_domain())\n"
+        "        ksu_handle_susfs_setresuid(old_uid, new_uid, true);\n"
+        "    else\n"
+        "        return 0;\n"
+        "\n"
+        "    ksu_uts_view_on_setresuid(old_uid, new_uid);\n"
+        "    return 0;\n"
+        "#else\n"
+    )
+
+    if new not in data:
+        if data.count(old) != 1:
+            raise SystemExit(
+                f"[susfs-tracepoint] expected one SUSFS setresuid anchor in {path}, "
+                f"found {data.count(old)}"
+            )
+        data = data.replace(old, new, 1)
+        path.write_text(data, encoding="utf-8")
+
+    if data.count("ksu_handle_susfs_setresuid(old_uid, new_uid, false);") != 1:
+        raise SystemExit(f"[susfs-tracepoint] setresuid argument fix verification failed in {path}")
+    print(f"[susfs-tracepoint] Tracepoint setresuid argument roles fixed: {path}")
+    return path
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(f"usage: {Path(sys.argv[0]).name} FINASU_DIR", file=sys.stderr)
@@ -125,6 +188,7 @@ def main() -> int:
     finasu = Path(sys.argv[1])
     patch_hook_guards(finasu)
     patch_legacy_sid_cache(finasu)
+    patch_tracepoint_arg_roles(finasu)
     return 0
 
 

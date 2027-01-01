@@ -243,6 +243,20 @@ jobs:
               "#ifdef CONFIG_KSU_SUSFS\n"
               "    susfs_set_batch_sid();"
           ) in rules
+          hook = Path("FinaSU/kernel/hook/setuid_hook.c").read_text()
+          assert (
+              "#ifdef CONFIG_KSU_HOOK_SUSFS_INLINE\n"
+              "    uid_t old_uid = current_uid().val;\n"
+              "    uid_t new_uid = ruid;\n"
+              "#else\n"
+              "    /* Tracepoint bridge invokes us after setresuid: ruid=old, euid=new. */\n"
+              "    uid_t old_uid = ruid;\n"
+              "    uid_t new_uid = euid;\n"
+              "#endif\n"
+              "\n"
+              "    if (susfs_is_current_zygote_domain())\n"
+              "        ksu_handle_susfs_setresuid(old_uid, new_uid, false);"
+          ) in hook
           PY
           mkdir -p dist
           cp kernel/out/arch/arm64/boot/Image dist/Image
@@ -270,6 +284,7 @@ jobs:
               "hook_backend": "tracepoint",
               "finasu_susfs_setresuid_dispatcher_hook": True,
               "finasu_susfs_legacy_sid_cache": True,
+              "finasu_susfs_tracepoint_arg_roles": True,
               "susfs_version": os.environ["SUSFS_VERSION"],
               "susfs_patch_sha256": os.environ["SUSFS_PATCH_SHA256"],
               "susfs_inline": False,
