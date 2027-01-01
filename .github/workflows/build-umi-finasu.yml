@@ -64,7 +64,7 @@ jobs:
           test -L drivers/kernelsu
           test -f drivers/kernelsu/Kbuild
           python3 "$GITHUB_WORKSPACE/scripts/finasu_419_compat.py" --finasu "$GITHUB_WORKSPACE/FinaSU"
-          python3 "$GITHUB_WORKSPACE/scripts/finasu_susfs_tracepoint.py" "$GITHUB_WORKSPACE/FinaSU"
+          python3 "$GITHUB_WORKSPACE/scripts/finasu_susfs_tracepoint.py" "$GITHUB_WORKSPACE/FinaSU" "$PWD"
 
       - name: Apply SUSFS v2.4.0 kernel patch
         working-directory: kernel
@@ -257,6 +257,9 @@ jobs:
               "    if (susfs_is_current_zygote_domain())\n"
               "        ksu_handle_susfs_setresuid(old_uid, new_uid, false);"
           ) in hook
+          seccomp = Path("kernel/kernel/seccomp.c").read_text()
+          assert '#include "../drivers/kernelsu/manager/manager_identity.h"' in seccomp
+          assert "is_uid_manager(current_uid().val)" in seccomp
           PY
           mkdir -p dist
           cp kernel/out/arch/arm64/boot/Image dist/Image
@@ -285,6 +288,7 @@ jobs:
               "finasu_susfs_setresuid_dispatcher_hook": True,
               "finasu_susfs_legacy_sid_cache": True,
               "finasu_susfs_tracepoint_arg_roles": True,
+              "finasu_legacy_seccomp_manager_reboot": True,
               "susfs_version": os.environ["SUSFS_VERSION"],
               "susfs_patch_sha256": os.environ["SUSFS_PATCH_SHA256"],
               "susfs_inline": False,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fix FinaSU v2.3.0 Tracepoint + SUSFS startup on legacy SELinux kernels.
 
-Three independent defects prevent the Manager from receiving its driver fd on
+Four independent defects prevent the Manager's root shell from working on
 the 4.19 / legacy-SELinux build:
 
 1. With CONFIG_KSU_SUSFS enabled, FinaSU registers the setresuid dispatcher
@@ -19,12 +19,19 @@ the 4.19 / legacy-SELinux build:
    (old_uid, new_uid, new_uid), so the SUSFS helper receives the two uids
    reversed and never recognizes the Manager uid.  Correct the argument roles
    only for the Tracepoint build; keep the original Inline semantics.
+4. The 4.19 seccomp implementation has no action cache, so FinaSU's
+   ksu_seccomp_allow_cache() compiles to a no-op.  The Manager itself gets a
+   driver fd, but its ksud child (started after exec with the Manager's
+   seccomp filter and without the CLOEXEC fd) cannot call reboot() to install
+   its own fd unless seccomp already permits that syscall.  Allow exactly
+   __NR_reboot for the Manager UID in seccomp.c; FinaSU's reboot kprobe then
+   installs the fd, while the magic syscall itself still returns -EINVAL.
 
 All edits are narrow, idempotent, and fail closed if the expected anchors are
 not found exactly once.
 
 Usage:
-    python3 finasu_susfs_tracepoint.py /path/to/FinaSU
+    python3 finasu_susfs_tracepoint.py /path/to/FinaSU /path/to/kernel
 """
 
 from pathlib import Path
@@ -180,15 +187,86 @@ def patch_tracepoint_arg_roles(finasu: Path) -> Path:
     return path
 
 
+def patch_legacy_seccomp_reboot(kernel: Path) -> Path:
+    path = kernel / "kernel" / "seccomp.c"
+    data = path.read_text(encoding="utf-8")
+
+    include_old = (
+        "#include <linux/seccomp.h>\n"
+        "#include <linux/slab.h>\n"
+    )
+    include_new = (
+        "#include <linux/seccomp.h>\n"
+        "#ifdef CONFIG_KSU\n"
+        '#include "../drivers/kernelsu/manager/manager_identity.h"\n'
+        "#endif\n"
+        "#include <linux/slab.h>\n"
+    )
+    if include_new not in data:
+        if data.count(include_old) != 1:
+            raise SystemExit(
+                f"[susfs-tracepoint] expected one seccomp include anchor in {path}, "
+                f"found {data.count(include_old)}"
+            )
+        data = data.replace(include_old, include_new, 1)
+
+    old = (
+        "\tint data;\n"
+        "\n"
+        "\t/*\n"
+        "\t * Make sure that any changes to mode from another thread have\n"
+        "\t * been seen after TIF_SECCOMP was seen.\n"
+        "\t */\n"
+        "\trmb();\n"
+    )
+    new = (
+        "\tint data;\n"
+        "\n"
+        "#ifdef CONFIG_KSU\n"
+        "\tif (unlikely(this_syscall == __NR_reboot &&\n"
+        "\t\t     is_uid_manager(current_uid().val)))\n"
+        "\t\treturn 0;\n"
+        "#endif\n"
+        "\n"
+        "\t/*\n"
+        "\t * Make sure that any changes to mode from another thread have\n"
+        "\t * been seen after TIF_SECCOMP was seen.\n"
+        "\t */\n"
+        "\trmb();\n"
+    )
+    if new not in data:
+        if data.count(old) != 1:
+            raise SystemExit(
+                f"[susfs-tracepoint] expected one seccomp filter anchor in {path}, "
+                f"found {data.count(old)}"
+            )
+        data = data.replace(old, new, 1)
+
+    path.write_text(data, encoding="utf-8")
+
+    if data.count("is_uid_manager(current_uid().val)") != 1:
+        raise SystemExit(
+            f"[susfs-tracepoint] seccomp Manager reboot guard verification failed in {path}"
+        )
+    if data.count("../drivers/kernelsu/manager/manager_identity.h") != 1:
+        raise SystemExit(
+            f"[susfs-tracepoint] seccomp Manager identity include verification failed in {path}"
+        )
+    print(f"[susfs-tracepoint] legacy seccomp Manager reboot guard installed: {path}")
+    return path
+
+
 def main() -> int:
-    if len(sys.argv) != 2:
-        print(f"usage: {Path(sys.argv[0]).name} FINASU_DIR", file=sys.stderr)
+    if len(sys.argv) != 3:
+        print(f"usage: {Path(sys.argv[0]).name} FINASU_DIR KERNEL_DIR", file=sys.stderr)
         return 2
 
     finasu = Path(sys.argv[1])
+    kernel = Path(sys.argv[2])
     patch_hook_guards(finasu)
     patch_legacy_sid_cache(finasu)
     patch_tracepoint_arg_roles(finasu)
+    patch_legacy_seccomp_reboot(kernel)
     return 0
 
 
