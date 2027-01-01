@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinaSU 2.3 小米 10 零基础教程</title>
+<style>
+@page {
+  size: A4;
+  margin: 15mm 13mm 16mm 13mm;
+}
+
+:root {
+  --ink: #1f2937;
+  --muted: #64748b;
+  --accent: #0284c7;
+  --accent-dark: #0c4a6e;
+  --line: #cbd5e1;
+}
+
+* { box-sizing: border-box; }
+
+html { background: #e2e8f0; }
+
+body {
+  background: #ffffff;
+  color: var(--ink);
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+  font-size: 11.2pt;
+  line-height: 1.72;
+  margin: 0 auto;
+  max-width: 980px;
+  padding: 34px 46px 60px;
+}
+
+.hero {
+  border-radius: 14px;
+  background: linear-gradient(135deg, #082f49 0%, #0c4a6e 55%, #075985 100%);
+  color: #f0f9ff;
+  padding: 26px 30px 24px;
+  margin-bottom: 22px;
+}
+
+.hero .kicker {
+  color: #7dd3fc;
+  font-size: 10.5pt;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  margin-bottom: 6px;
+}
+
+.hero h1 {
+  color: #ffffff;
+  font-size: 26pt;
+  line-height: 1.25;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.hero .meta {
+  color: #bae6fd;
+  font-size: 10.5pt;
+  margin: 0;
+}
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.flow span {
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  border-radius: 999px;
+  color: #e0f2fe;
+  font-size: 9.8pt;
+  padding: 4px 11px;
+}
+
+.toc {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px 20px 12px;
+  margin: 0 0 24px;
+}
+
+.toc-title {
+  color: var(--accent-dark);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.toc ul {
+  columns: 2;
+  column-gap: 34px;
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+}
+
+.toc li {
+  break-inside: avoid;
+  font-size: 10.2pt;
+  margin: 2px 0;
+}
+
+.toc a {
+  color: #0f4c81;
+  text-decoration: none;
+}
+
+h1 {
+  border-bottom: 3px solid var(--accent);
+  color: #0f172a;
+  font-size: 21pt;
+  line-height: 1.35;
+  margin: 30px 0 14px;
+  padding-bottom: 6px;
+}
+
+h2 {
+  border-bottom: 2px solid #7dd3fc;
+  color: #0c4a6e;
+  font-size: 16.5pt;
+  line-height: 1.4;
+  margin: 28px 0 10px;
+  padding-bottom: 5px;
+  break-after: avoid;
+}
+
+h3 {
+  color: #0369a1;
+  font-size: 13pt;
+  margin: 20px 0 7px;
+  break-after: avoid;
+}
+
+p { margin: 7px 0; }
+
+a { color: #0369a1; }
+
+code {
+  background: #f1f5f9;
+  border-radius: 3px;
+  color: #9f1239;
+  font-family: Consolas, "Cascadia Mono", "Microsoft YaHei", monospace;
+  font-size: 9.8pt;
+  padding: 1px 4px;
+  word-break: break-word;
+}
+
+pre {
+  background: #0f172a;
+  border-radius: 7px;
+  break-inside: avoid;
+  color: #e2e8f0;
+  font-size: 9.3pt;
+  line-height: 1.52;
+  margin: 10px 0 13px;
+  overflow-wrap: anywhere;
+  padding: 11px 14px;
+  white-space: pre-wrap;
+}
+
+pre code {
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  padding: 0;
+}
+
+blockquote {
+  background: #fffbeb;
+  border-left: 4px solid #f59e0b;
+  border-radius: 0 6px 6px 0;
+  color: #78350f;
+  margin: 12px 0;
+  padding: 8px 14px;
+  break-inside: avoid;
+}
+
+blockquote p { margin: 3px 0; }
+
+ul, ol {
+  margin: 7px 0 10px;
+  padding-left: 24px;
+}
+
+li { margin: 3px 0; }
+
+table {
+  border-collapse: collapse;
+  break-inside: avoid;
+  font-size: 9.9pt;
+  line-height: 1.55;
+  margin: 11px 0 15px;
+  width: 100%;
+}
+
+th, td {
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: #e0f2fe;
+  color: #0c4a6e;
+  font-weight: 700;
+}
+
+tr:nth-child(even) td { background: #f8fafc; }
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 24px 0;
+}
+
+strong { color: #0f172a; }
+
+.footer-note {
+  color: var(--muted);
+  font-size: 9.2pt;
+  margin-top: 26px;
+  text-align: center;
+}
+
+@media print {
+  html { background: #ffffff; }
+  body {
+    max-width: none;
+    padding: 0;
+    font-size: 10.6pt;
+    line-height: 1.62;
+  }
+  .hero {
+    padding: 20px 24px 18px;
+    margin-bottom: 16px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .hero h1 { font-size: 23pt; }
+  .toc { break-after: page; }
+  .toc, table, pre, blockquote, .flow span {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="kicker">FINASU 2.3 · XIAOMI MI 10 · UMI</div>
+  <h1>零基础「照着做」教程</h1>
+  <p class="meta">MIUI 14 · Android 13 · V14.0.4.0.TJBCNXM · Linux 4.19</p>
+  <div class="flow">
+    <span>1 登录 GitHub</span>
+    <span>2 上传工程</span>
+    <span>3 云端编译</span>
+    <span>4 下载并打包</span>
+    <span>5 fastboot 刷入</span>
+    <span>6 验证 root</span>
+  </div>
+</header>
+<nav class="toc">
+<div class="toc-title">目录 · 按顺序照着做</div>
+<ul>
+<li><a href="#sec-1">0. 先用一分钟看懂整个流程</a></li>
+<li><a href="#sec-2">1. 准备检查</a></li>
+<li><a href="#sec-3">2. 登录 GitHub</a></li>
+<li><a href="#sec-4">3. 上传工程到 GitHub</a></li>
+<li><a href="#sec-5">4. 下载编译产物</a></li>
+<li><a href="#sec-6">5. 在电脑上生成 boot-finasu.img</a></li>
+<li><a href="#sec-7">6. 刷入手机</a></li>
+<li><a href="#sec-8">7. 安装管理器并验证 root</a></li>
+<li><a href="#sec-9">8. 开不了机怎么恢复</a></li>
+<li><a href="#sec-10">9. 常见问题对照表</a></li>
+<li><a href="#sec-11">10. 最后记住三句话</a></li>
+</ul>
+</nav>
+
+<main>
+<p>适用设备：小米 10（代号 <code>umi</code>），MIUI 14，Android 13，固件 <code>V14.0.4.0.TJBCNXM</code>。</p>
+<p>这份教程只做一件事：<strong>借 GitHub 的免费云端电脑，把 FinaSU 2.3 和 SUSFS v2.4.0 一起编译进一个新内核，再把这个内核刷进你的手机。</strong></p>
+<p>本次构建用的是 <strong>FinaSU 2.3 + SUSFS v2.4.0 + Tracepoint 后端</strong>：SUSFS 的内核侧补丁已经放进 <code>patches</code> 文件夹，GitHub Actions 会在编译前自动应用，不需要你以后再单独弄一次。<code>InLine</code> 后端不启用。</p>
+<hr />
+<h2 id="sec-1">0. 先用一分钟看懂整个流程</h2>
+<p>你之前用 APatch 时，流程是：把 APatch 补丁打进 <code>boot.img</code>，再刷回手机。</p>
+<p>FinaSU 的 Built-In（内置）版也一样要刷 <code>boot.img</code>，区别是：<strong>root 功能必须提前编译进内核</strong>。你的 Windows 电脑没有 Linux 内核编译环境，所以我们让 GitHub 的云端 Ubuntu 电脑来编译。</p>
+<p>你要依次做的只有 5 个动作：</p>
+<ol>
+<li>登录 GitHub（第 2 节）。</li>
+<li>把 <code>finasu-mi10</code> 工程上传到 GitHub（第 3.1、3.2 节）。</li>
+<li>让 GitHub 云端开始编译，等 30～60 分钟（第 3.3 节）。</li>
+<li>下载编译好的 <code>dist</code>，在电脑上生成 <code>boot-finasu.img</code>（第 4、5 节）。</li>
+<li>用 fastboot 刷回原厂 boot 再刷入 <code>boot-finasu.img</code>，安装管理器验证 root（第 6、7 节）。</li>
+</ol>
+<p>整个过程只有 4 个角色：</p>
+<table>
+<thead>
+<tr>
+<th>东西</th>
+<th>是什么</th>
+<th>在哪里</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工程文件夹</td>
+<td>给云端电脑看的&quot;施工图纸&quot;</td>
+<td><code>C:\Users\Administrator\Desktop\FinaSU\finasu-mi10</code></td>
+</tr>
+<tr>
+<td>GitHub Actions</td>
+<td>免费云端编译电脑</td>
+<td>浏览器里的 GitHub 网站</td>
+</tr>
+<tr>
+<td><code>Image</code></td>
+<td>编好的新内核</td>
+<td>云端构建完成后下载到 <code>dist</code></td>
+</tr>
+<tr>
+<td><code>boot.img</code></td>
+<td>你现在的原厂引导镜像</td>
+<td><code>C:\Users\Administrator\Desktop\FinaSU\boot.img</code></td>
+</tr>
+</tbody>
+</table>
+<p>最终刷进手机的不是 <code>Image</code> 裸文件，而是把 <code>Image</code> 换进原厂 <code>boot.img</code> 后得到的 <code>boot-finasu.img</code>。</p>
+<pre><code class="language-text">电脑上的 finasu-mi10 工程
+        │  git push 上传
+        ▼
+GitHub Actions 云端编译（约 30～60 分钟）
+        │  下载产物 dist\
+        ▼
+Image + 原厂 boot.img  ──►  boot-finasu.img
+        │  fastboot 刷入
+        ▼
+手机重启 → 安装 FinaSU-manager.apk → 验证 root
+</code></pre>
+<blockquote>
+<p>这条路线会生成 <strong>4.19.325 的第三方 MIUI 内核 + FinaSU 2.3 内置 + SUSFS v2.4.0</strong>，不是在原厂 4.19.157 内核上做字节级修补。基座用的是 liyafe 内核在加入旧版 SUSFS 之前的干净提交，再统一应用 v2.4.0 补丁；FinaSU 2.3 的 4.19 Built-In 属于实验性支持，第一次刷入有开不了机的可能，所以第 8 节准备了回退命令。</p>
+</blockquote>
+<p><strong>本教程采用的做法：</strong> 先把工程传到你的 GitHub，再用命令行触发云端编译，下载产物，在电脑上重打包 <code>boot.img</code>，最后用 fastboot 刷入。你电脑上已经装好了 <code>git</code>、<code>gh</code>、<code>python</code>、<code>adb</code>、<code>fastboot</code>，不需要额外装编译工具。</p>
+<hr />
+<h2 id="sec-2">1. 准备检查</h2>
+<h3>1.1 确认原厂 boot.img</h3>
+<p>打开 PowerShell（按 <code>Win</code> 键，输入 <code>PowerShell</code>，点&quot;Windows PowerShell&quot;），执行：</p>
+<pre><code class="language-powershell">Get-FileHash C:\Users\Administrator\Desktop\FinaSU\boot.img -Algorithm SHA256
+</code></pre>
+<p>你目录里的 <code>boot.img</code> 经解析，内核、ramdisk 和设备树都符合 <code>V14.0.4.0.TJBCNXM</code> 原厂布局，boot 文件里没有发现 APatch/KernelPatch/KernelSU/FinaSU 的补丁标记。它的 SHA256 是：</p>
+<pre><code class="language-text">DD8CB12F725EDEE2892C4814F6461E38F90D681FB97F881C05237FC205682242
+</code></pre>
+<p>如果输出和这里一致，就继续。如果不一致，先确认这个 <code>boot.img</code> 是不是从同版本 ROM 包里提取的原厂文件，或者是不是当初装 APatch 之前的备份；拿不准就从 <code>V14.0.4.0.TJBCNXM</code> 完整包或 fastboot 包里重新取一份 <code>boot.img</code>，核对上面的 SHA256。这个文件后面用来恢复系统，请保留原件，不要覆盖它。</p>
+<h3>1.2 检查手机</h3>
+<ol>
+<li>手机当前是 MIUI 14 / Android 13 / <code>V14.0.4.0.TJBCNXM</code>。</li>
+<li>Bootloader 已经解锁（你之前能装 APatch，通常已经解锁）。</li>
+<li>如果手机现在还在用 APatch：先打开 APatch → 模块 → <strong>关闭全部模块</strong>，然后重启手机。这样切到 FinaSU 后不会带着旧模块启动。APatch 的超级用户授权不用迁移，FinaSU 里要重新授权。</li>
+<li>打开手机&quot;设置 → 我的设备 → 全部参数&quot;，连续点&quot;MIUI 版本&quot;7 次，开启开发者选项。</li>
+<li>打开&quot;设置 → 更多设置 → 开发者选项&quot;，打开&quot;USB 调试&quot;和&quot;USB 调试（安全设置）&quot;（如果有）。</li>
+<li>用数据线连接电脑，手机弹出&quot;允许 USB 调试吗？&quot;时勾选&quot;始终允许&quot;并点&quot;确定&quot;。</li>
+</ol>
+<h3>1.3 确认电脑上的工具</h3>
+<p>在 PowerShell 里执行：</p>
+<pre><code class="language-powershell">git --version
+gh --version
+python --version
+adb version
+</code></pre>
+<p>四条都能显示版本号就继续。<code>gh</code> 是 GitHub 命令行工具，接下来上传工程和触发编译都靠它。</p>
+<hr />
+<h2 id="sec-3">2. 登录 GitHub</h2>
+<h3>2.1 有 GitHub 账号</h3>
+<p>在 PowerShell 执行：</p>
+<pre><code class="language-powershell">gh auth login
+</code></pre>
+<p>接下来会依次问你几个问题，用键盘上下键选择、回车确认：</p>
+<table>
+<thead>
+<tr>
+<th>屏幕上的问题</th>
+<th>选择</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where do you use GitHub?</td>
+<td><code>GitHub.com</code></td>
+</tr>
+<tr>
+<td>What is your preferred protocol for Git operations?</td>
+<td><code>HTTPS</code></td>
+</tr>
+<tr>
+<td>Authenticate Git with your GitHub credentials?</td>
+<td><code>Yes</code></td>
+</tr>
+<tr>
+<td>How would you like to authenticate GitHub CLI?</td>
+<td><code>Login with a web browser</code></td>
+</tr>
+</tbody>
+</table>
+<p>然后屏幕会显示一个类似 <code>ABCD-1234</code> 的一次性代码：</p>
+<ol>
+<li>复制这个代码。</li>
+<li>按回车，电脑会打开浏览器。</li>
+<li>把代码粘贴到 GitHub 页面里。</li>
+<li>点 <code>Authorize github</code>（授权）。</li>
+<li>如果浏览器要求登录，输入你的 GitHub 账号密码和两步验证码。</li>
+<li>回到 PowerShell，看到 <code>✓ Logged in to github.com as 你的用户名</code> 就成功了。</li>
+</ol>
+<p>验证一下：</p>
+<pre><code class="language-powershell">gh auth status
+</code></pre>
+<p>应显示 <code>Logged in to github.com account 你的用户名</code>。</p>
+<h3>2.2 还没有 GitHub 账号</h3>
+<ol>
+<li>先在浏览器打开 <code>https://github.com/signup</code>。</li>
+<li>填邮箱、密码、用户名，按页面提示完成验证，去邮箱点确认链接。</li>
+<li>回到 PowerShell 重新执行 <code>gh auth login</code>，按 2.1 的表格选择，浏览器会打开授权页，点 <code>Authorize github</code>。</li>
+<li>再执行 <code>gh auth status</code> 确认成功。</li>
+</ol>
+<blockquote>
+<p>一次性代码有有效期。如果浏览器里的代码过期了，重新执行 <code>gh auth login</code> 拿新代码即可。</p>
+</blockquote>
+<hr />
+<h2 id="sec-4">3. 上传工程到 GitHub</h2>
+<h3>3.1 在 PowerShell 里依次执行</h3>
+<pre><code class="language-powershell">cd C:\Users\Administrator\Desktop\FinaSU\finasu-mi10
+git init -b main
+git config user.name &quot;把这里换成你的GitHub用户名&quot;
+git config user.email &quot;把这里换成你的GitHub注册邮箱&quot;
+git add .
+git commit -m &quot;Add FinaSU Mi 10 build&quot;
+</code></pre>
+<p>把两处中文提示替换成你的真实用户名和邮箱，双引号保留。</p>
+<p><code>git commit</code> 成功时会显示类似：</p>
+<pre><code class="language-text">[main (root-commit) 1a2b3c4] Add FinaSU Mi 10 build
+ 6 files changed, ...
+</code></pre>
+<p>如果提示 <code>nothing to commit</code>，说明你之前已经提交过，跳过这一步即可。</p>
+<h3>3.2 创建仓库并上传</h3>
+<p>执行：</p>
+<pre><code class="language-powershell">gh repo create finasu-mi10-build --public --source=. --remote=origin --push
+</code></pre>
+<p>成功后会显示一个仓库地址，例如：</p>
+<pre><code class="language-text">https://github.com/你的用户名/finasu-mi10-build
+</code></pre>
+<p>这一步做三件事：在你的 GitHub 账号下创建公开仓库、把 <code>finasu-mi10</code> 里的文件（包括隐藏的 <code>.github\workflows\build-umi-finasu.yml</code> 和 <code>patches\susfs-4.19-v2.4.0.patch</code>）推上去、把本地 <code>main</code> 分支关联到 GitHub。</p>
+<p>如果提示名字已存在，把命令里的 <code>finasu-mi10-build</code> 换成 <code>finasu-mi10-build-2</code> 再执行。仓库选 <code>--public</code> 是为了用公开仓库的免费云端构建额度；里面只有构建脚本，没有上传 <code>boot.img</code>，也没有你的私人文件。</p>
+<h3>3.3 触发云端编译</h3>
+<p>一次性复制下面三行到 PowerShell：</p>
+<pre><code class="language-powershell">gh workflow run build-umi-finasu.yml --ref main
+$run = gh run list --workflow build-umi-finasu.yml --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run watch $run
+</code></pre>
+<p><code>gh workflow run</code> 让 GitHub 开始跑编译；第二行取出这次构建的编号；第三行实时显示进度。</p>
+<p>第一次构建会下载几 GB 的 Clang 工具链，再编译 Linux 4.19 内核，通常要 <strong>30～60 分钟</strong>，有时更久。电脑休眠或关机不会打断构建，GitHub 云端会继续跑；你之后可以回到 PowerShell，用下面这条命令看结果：</p>
+<pre><code class="language-powershell">$run = gh run list --workflow build-umi-finasu.yml --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run watch $run
+</code></pre>
+<p>看到类似 <code>✓ build (ubuntu-22.04)</code>、<code>✓ Run Build FinaSU 2.3 ...</code> 就表示成功。</p>
+<h3>3.4 构建失败时</h3>
+<p>如果看到红色 <code>X</code>，执行：</p>
+<pre><code class="language-powershell">$run = gh run list --workflow build-umi-finasu.yml --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run view $run --log-failed &gt; C:\Users\Administrator\Desktop\FinaSU\build-error.txt
+</code></pre>
+<p>把生成的 <code>build-error.txt</code> 打开，找到带 <code>error:</code> 或 <code>Error:</code> 的最后几行发给我。构建失败时手机还没有被改动，保持原样即可。</p>
+<h3>3.5 不用命令行的网页版（备选）</h3>
+<p>如果命令行登录一直不顺利，也可以用浏览器操作：</p>
+<ol>
+<li>打开 <code>https://github.com/new</code>，Repository name 填 <code>finasu-mi10-build</code>，选 <code>Public</code>，点 <code>Create repository</code>。</li>
+<li>在新仓库页面点 <code>uploading an existing file</code>。</li>
+<li>打开电脑上的 <code>finasu-mi10</code> 文件夹，点资源管理器&quot;查看 → 显示 → 隐藏的项目&quot;，让 <code>.github</code> 文件夹显示出来。</li>
+<li>按 <code>Ctrl+A</code> 选中 <code>finasu-mi10</code> 里的所有内容（注意：是里面的内容，不要选外层的 <code>finasu-mi10</code> 文件夹），拖到网页上传区域。</li>
+<li>等文件列表走完，页面底部 Commit changes 的标题填 <code>Add FinaSU build</code>，点绿色 <code>Commit changes</code>。</li>
+<li>点仓库顶部 <code>Actions</code> → 左侧点 <code>Build FinaSU 2.3 for Xiaomi Mi 10 (umi)</code> → 右侧 <code>Run workflow</code> → 分支保持 <code>main</code> → 点绿色 <code>Run workflow</code>。</li>
+<li>等列表里出现一次运行，点进去，等黄色圆点变绿色对勾。页面底部 <code>Artifacts</code> 里下载 <code>FinaSU-2.3-umi-MIUI-SUSFS-built</code>。</li>
+</ol>
+<p>网页版下载到的是 zip。解压后把里面的文件放进 <code>C:\Users\Administrator\Desktop\FinaSU\finasu-mi10\dist</code>，并确保 <code>dist\Image</code> 这一层存在，不要出现 <code>dist\dist\Image</code> 或 <code>dist\FinaSU-2.3-umi-MIUI-SUSFS-built\Image</code> 这种多套了一层的情况。做完这一步后直接跳到第 5 节，跳过第 4 节的 <code>gh run download</code> 命令。</p>
+<hr />
+<h2 id="sec-5">4. 下载编译产物</h2>
+<p>重新打开 PowerShell 也没关系，先重新取一次最新成功运行的编号，再下载：</p>
+<pre><code class="language-powershell">cd C:\Users\Administrator\Desktop\FinaSU\finasu-mi10
+$run = gh run list --workflow build-umi-finasu.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run download $run --name FinaSU-2.3-umi-MIUI-SUSFS-built --dir dist
+dir dist
+</code></pre>
+<p><code>dir dist</code> 应该能看到这些文件：</p>
+<pre><code class="language-text">Image
+FinaSU-2.3-umi-MIUI-SUSFS-AnyKernel3.zip
+FinaSU-manager.apk
+kernel.config
+kernel.release
+build-info.json
+SHA256SUMS
+</code></pre>
+<p>其中 <code>Image</code> 没有扩展名，正常。<code>FinaSU-manager.apk</code> 是官方 2.3.0 管理器，云端构建已经用它的签名证书生成了内核校验信息，所以管理器必须用这个文件。</p>
+<p>本教程走 <strong>Windows 重打包 boot + fastboot 刷入</strong> 路线，<code>AnyKernel3.zip</code> 这次不用管，留作 TWRP 备用。</p>
+<hr />
+<h2 id="sec-6">5. 在电脑上生成 boot-finasu.img</h2>
+<p>在同一个 PowerShell 窗口执行：</p>
+<pre><code class="language-powershell">cd C:\Users\Administrator\Desktop\FinaSU\finasu-mi10
+python tools\extract_boot_dtb.py ..\boot.img ..\dtb-stock.bin
+python tools\repack_boot.py ..\boot.img dist\Image ..\dtb-stock.bin dist\boot-finasu.img
+</code></pre>
+<p>第一条从原厂 <code>boot.img</code> 提取设备树，第二条把新 <code>Image</code> 放进原厂 boot 的布局里，生成 <code>dist\boot-finasu.img</code>。原厂 ramdisk、命令行参数、DTB 都保留，只替换内核。</p>
+<p>正常会看到类似：</p>
+<pre><code class="language-text">dtb offset=0x3593000 size=1613904
+wrote dist\boot-finasu.img
+</code></pre>
+<p>检查文件存在：</p>
+<pre><code class="language-powershell">dir dist\boot-finasu.img
+</code></pre>
+<p>如果 <code>python</code> 提示找不到，把上面命令里的 <code>python</code> 换成完整路径：</p>
+<pre><code class="language-powershell">D:\Tools\Python313\python.exe tools\extract_boot_dtb.py ..\boot.img ..\dtb-stock.bin
+D:\Tools\Python313\python.exe tools\repack_boot.py ..\boot.img dist\Image ..\dtb-stock.bin dist\boot-finasu.img
+</code></pre>
+<hr />
+<h2 id="sec-7">6. 刷入手机</h2>
+<blockquote>
+<p>刷 boot 分区不会清除照片和数据，但首次切 root 方案前请自己备份重要文件。全程不要执行 <code>fastboot erase</code>、<code>fastboot -w</code> 或 <code>fastboot flashing unlock</code>。</p>
+</blockquote>
+<h3>6.1 确认电脑能看到手机</h3>
+<p>确保手机已开机、USB 调试已打开、已允许本电脑调试。执行：</p>
+<pre><code class="language-powershell">adb devices
+</code></pre>
+<p>应显示：</p>
+<pre><code class="language-text">List of devices attached
+xxxxxxxx    device
+</code></pre>
+<p><code>xxxxxxxx</code> 是你的手机序列号。显示 <code>unauthorized</code> 时，低头看手机，点&quot;允许 USB 调试&quot;，再执行一次。</p>
+<h3>6.2 先刷回原厂 boot（从 APatch 干净切换）</h3>
+<pre><code class="language-powershell">adb reboot bootloader
+</code></pre>
+<p>手机会重启到 fastboot 界面（小米兔/小米 FASTBOOT）。等 10 秒后执行：</p>
+<pre><code class="language-powershell">fastboot devices
+</code></pre>
+<p>应显示：</p>
+<pre><code class="language-text">xxxxxxxx    fastboot
+</code></pre>
+<p>然后执行：</p>
+<pre><code class="language-powershell">fastboot flash boot C:\Users\Administrator\Desktop\FinaSU\boot.img
+fastboot reboot
+</code></pre>
+<p>正常输出包含：</p>
+<pre><code class="language-text">Sending 'boot' (131072 KB)                        OKAY
+Writing 'boot'                                    OKAY
+Finished. Total time: ...
+</code></pre>
+<p>手机会重启回系统。等它开机后，APatch 的 root 已经失效，这是正常的；旧 APatch 模块也不要在这一步恢复。若想卸载 APatch 管理器，可以在手机里直接卸载 App，或者先留着，等 FinaSU 正常后再卸。</p>
+<p><strong>停在这里检查一次：</strong> 这一步刷的是原厂 <code>boot.img</code>。如果刷完后手机本身就开不了机，先不要继续刷 FinaSU，停在 fastboot 界面把手机和错误信息记录下来，先解决原厂 boot 的问题。</p>
+<h3>6.3 刷入 FinaSU 内核</h3>
+<p>确认手机能正常开机后，执行：</p>
+<pre><code class="language-powershell">adb reboot bootloader
+</code></pre>
+<p>等 10 秒：</p>
+<pre><code class="language-powershell">fastboot devices
+</code></pre>
+<p>看到序列号和 <code>fastboot</code> 后：</p>
+<pre><code class="language-powershell">fastboot flash boot C:\Users\Administrator\Desktop\FinaSU\finasu-mi10\dist\boot-finasu.img
+fastboot reboot
+</code></pre>
+<p>正常会再次看到 <code>Sending 'boot' ... OKAY</code>、<code>Writing 'boot' ... OKAY</code>。</p>
+<p>刷完第一次开机可能比平时慢，耐心等 <strong>5～10 分钟</strong>。不要反复按键、不要拔数据线。能进桌面就完成大半了。</p>
+<p>如果 <code>fastboot flash</code> 返回 <code>FAILED</code>：停在 fastboot 界面，重新执行 6.2 刷回原厂 boot，再检查文件路径和手机连接。</p>
+<hr />
+<h2 id="sec-8">7. 安装管理器并验证 root</h2>
+<p>手机开机后，用数据线连接电脑：</p>
+<pre><code class="language-powershell">adb devices
+adb install -r C:\Users\Administrator\Desktop\FinaSU\finasu-mi10\dist\FinaSU-manager.apk
+</code></pre>
+<p>手机上点开 <strong>FinaSU</strong>。</p>
+<ol>
+<li>首次打开若询问通知权限，点允许。</li>
+<li>看首页/安装页的内核驱动状态，应该识别到 Built-In 驱动；版本号显示 Built-In 而不是 LKM。</li>
+<li>如果首页提示需要安装/更新驱动，<strong>不要点 LKM 更新</strong>。Built-In 版的驱动来自你刚刷进去的内核。</li>
+</ol>
+<p>回到 PowerShell 测试 root：</p>
+<pre><code class="language-powershell">adb shell su -c id
+</code></pre>
+<ul>
+<li>如果手机弹出&quot;是否允许 Shell 使用超级用户权限&quot;，点 <strong>允许</strong>。</li>
+<li>成功时输出类似：</li>
+</ul>
+<pre><code class="language-text">uid=0(root) gid=0(root) groups=0(root) context=u:r:su:s0
+</code></pre>
+<p>如果输出 <code>Permission denied</code>，打开 FinaSU → 超级用户，找到 Shell 或 <code>com.android.shell</code>，把开关打开，再执行一次。</p>
+<p>如果输出 <code>su: not found</code>，说明内核里的 FinaSU 没被识别到：先确认刷的是 <code>dist\boot-finasu.img</code> 而不是原厂 <code>boot.img</code>；再回看 Actions 日志里的 <code>Verify and collect build outputs</code> 是否通过。构建产物中的 <code>build-info.json</code> 应记录 <code>hook_backend: tracepoint</code>。</p>
+<hr />
+<h2 id="sec-9">8. 开不了机怎么恢复</h2>
+<p>手机黑屏、卡在开机动画或反复重启时：</p>
+<ol>
+<li>长按 <strong>电源键 + 音量下键</strong> 约 10 秒，直到出现 fastboot 界面。</li>
+<li>数据线连电脑，执行：</li>
+</ol>
+<pre><code class="language-powershell">fastboot devices
+fastboot flash boot C:\Users\Administrator\Desktop\FinaSU\boot.img
+fastboot reboot
+</code></pre>
+<ol start="3">
+<li>等手机正常开机。数据分区没有被改动，照片和应用仍在。</li>
+</ol>
+<p>如果 <code>fastboot devices</code> 看不到手机：</p>
+<ul>
+<li>换一根能传数据的 USB 线；</li>
+<li>换电脑另一个 USB 口（优先用机箱后置 USB 2.0/3.0 口）；</li>
+<li>确认 Windows 已装小米/高通 USB 驱动（装小米官方 Mi Flash 或小米助手通常会带驱动）；</li>
+<li>重新进入 fastboot 界面后再试一次。</li>
+</ul>
+<p>如果 <code>fastboot</code> 或 <code>adb</code> 命令提示找不到，去官方 platform-tools 下载到电脑：</p>
+<pre><code class="language-powershell">cd C:\Users\Administrator\Desktop\FinaSU
+Invoke-WebRequest &quot;https://dl.google.com/android/repository/platform-tools-latest-windows.zip&quot; -OutFile platform-tools.zip
+Expand-Archive platform-tools.zip -DestinationPath .
+</code></pre>
+<p>之后把教程里的 <code>adb</code> 换成 <code>C:\Users\Administrator\Desktop\FinaSU\platform-tools\adb.exe</code>，把 <code>fastboot</code> 换成 <code>C:\Users\Administrator\Desktop\FinaSU\platform-tools\fastboot.exe</code>。例如：</p>
+<pre><code class="language-powershell">C:\Users\Administrator\Desktop\FinaSU\platform-tools\fastboot.exe devices
+</code></pre>
+<hr />
+<h2 id="sec-10">9. 常见问题对照表</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gh auth login</code> 的浏览器页打不开</td>
+<td>在手机热点或另一个网络下重试；也可以按 3.5 节改用网页上传</td>
+</tr>
+<tr>
+<td><code>git commit</code> 提示 <code>Author identity unknown</code></td>
+<td>重新执行第 3.1 节里的两条 <code>git config</code>，把名字和邮箱换成真实值</td>
+</tr>
+<tr>
+<td><code>gh repo create</code> 提示 <code>Name already exists</code></td>
+<td>把仓库名换成 <code>finasu-mi10-build-2</code> 重新执行</td>
+</tr>
+<tr>
+<td>Actions 页面右侧没有 <code>Run workflow</code></td>
+<td>确认你打开的是自己的仓库、已登录，并且左侧已点中该 workflow；或者直接用第 3.3 节的命令触发</td>
+</tr>
+<tr>
+<td>构建等待很久</td>
+<td>第一次要下载工具链和内核源码，30～60 分钟属于正常；用 <code>gh run watch $run</code> 看实时进度</td>
+</tr>
+<tr>
+<td>构建失败</td>
+<td>执行 3.4 节把 <code>build-error.txt</code> 发我，先修构建，手机保持原样</td>
+</tr>
+<tr>
+<td><code>gh run download</code> 后 <code>dist</code> 里套了一层文件夹</td>
+<td>手动把里面的 <code>Image</code>、APK、zip 等移到 <code>finasu-mi10\dist</code> 这一层，让 <code>dist\Image</code> 成立</td>
+</tr>
+<tr>
+<td><code>python</code> 提示找不到</td>
+<td>用 <code>D:\Tools\Python313\python.exe</code> 代替</td>
+</tr>
+<tr>
+<td>手机没显示在 <code>adb devices</code> 里</td>
+<td>解锁屏幕、重新允许 USB 调试、换数据线/USB 口，再试</td>
+</tr>
+<tr>
+<td><code>adb devices</code> 显示 <code>unauthorized</code></td>
+<td>看手机屏幕点&quot;允许 USB 调试&quot;，勾选始终允许</td>
+</tr>
+<tr>
+<td><code>fastboot devices</code> 没有设备</td>
+<td>确认手机停在 fastboot 界面，换线/换口/装驱动后再试</td>
+</tr>
+<tr>
+<td>刷完开不了机</td>
+<td>按第 8 节刷回原厂 <code>boot.img</code>；不要把原厂 <code>boot.img</code> 覆盖掉</td>
+</tr>
+<tr>
+<td>FinaSU 里显示驱动未工作</td>
+<td>确认刷入的是 <code>boot-finasu.img</code>，且产物里 <code>build-info.json</code> 的 <code>hook_backend</code> 是 <code>tracepoint</code>；把管理器卸载重装一次试</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="sec-11">10. 最后记住三句话</h2>
+<ol>
+<li>这套方案是 <strong>GitHub 云端编译 → 下载 <code>dist</code> → 本地把 <code>Image</code> 塞回原厂 boot → fastboot 刷入</strong>。</li>
+<li>原厂 <code>C:\Users\Administrator\Desktop\FinaSU\boot.img</code> 是救命文件，永远保留原件；刷机失败时刷回它就能恢复。</li>
+<li>Built-In 版以后要升级 FinaSU，就重新跑一次 workflow、重新生成 <code>boot-finasu.img</code> 再刷入；管理器里的 LKM 驱动更新功能不是给 Built-In 版用的。</li>
+</ol>
+<p>祝一次开机成功。如果中途卡住，把<strong>出错那一步的完整报错文字</strong>发给我，我按报错继续带你。</p>
+
+</main>
+<p class="footer-note">FinaSU 2.3 · Xiaomi Mi 10 · 零基础教程</p>
+</body>
+</html>

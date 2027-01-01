@@ -118,7 +118,7 @@ fastboot reboot
    adb shell su -c id
    ```
    应返回 `uid=0(root)`。
-5. 如果手机能正常开机但没有 root，先看 FinaSU Manager 是否提示内核版本/驱动状态；再回到 Actions 日志确认 `Verify and collect build outputs` 步骤通过（里面会检查 `KernelSU version` 字符串、`susfs_add_sus_type` 符号和 FinaSU/SUSFS 配置）。
+5. 如果手机能正常开机但 Manager 显示“不支持”或“驱动不可用”，回到 Actions 日志确认 `Verify and collect build outputs` 步骤通过（里面会检查 `KernelSU version` 字符串、`susfs_add_sus_type` 符号和 FinaSU/SUSFS 配置），并确认使用的是已包含 `finasu_susfs_tracepoint.py` 步骤的最新版 workflow。旧版本若启用了 SUSFS 却没有注册 setresuid 钩子，Manager 进程无法取得 `[ksu_driver]` fd，就会出现这种“内核已启动但管理器说驱动不可用”的状态；重新运行最新 workflow、刷入新 `Image`/AnyKernel3 后即可验证。另查 Manager 包名是否为 `me.yuki.fina`，以及是否安装的 `FinaSU-manager.apk` 与内核证书匹配。
 6. 如果 root 正常但找不到 SUSFS 开关，核对 `kernel.config` 里 `CONFIG_KSU_SUSFS=y` 和 `CONFIG_THREAD_INFO_IN_TASK=y`，并确认 `build-info.json` 的 `susfs_version` 为 `v2.4.0`。
 
 内置版的后续更新方式：**重新运行本 workflow，重新刷入新内核**。不要在内置版上使用管理器的 LKM“更新驱动”功能来替换内核驱动；官方更新说明也要求 Built-In 用户重新编译并刷入内核镜像。
@@ -141,7 +141,7 @@ fastboot reboot
 1. 在 Ubuntu 22.04 runner 上安装 4.19 内核构建依赖和 ARM64/ARM32 交叉汇编工具。
 2. 下载 LineageOS 的 Clang r416183b 工具链，使用其中的 `clang`、`ld.lld`、`llvm-nm`、`llvm-ar` 等。
 3. 拉取 liyafe 的 4.19 小米 10 内核树（固定到 commit `2b79d7cc...`）和 FinaSU 2.3.0 源码。
-4. 先运行 `strip_legacy_ksu_hooks.py`，把基座内核树里遗留的手动 KernelSU 钩子（`CONFIG_KSU` 裸标记）停用；再运行 `FinaSU/kernel/setup.sh` 把 `drivers/kernelsu` 接入内核树，并运行 `finasu_419_compat.py` 修补 4.19 的 `pud_sect()/pmd_sect()` 兼容问题。FinaSU 2.3 使用 Tracepoint 后端，这些旧钩子没有对应实现，不先停用会在 vmlinux 链接时出现 `undefined symbol: ksu_handle_*`。
+4. 先运行 `strip_legacy_ksu_hooks.py`，把基座内核树里遗留的手动 KernelSU 钩子（`CONFIG_KSU` 裸标记）停用；再运行 `FinaSU/kernel/setup.sh` 把 `drivers/kernelsu` 接入内核树，并运行 `finasu_419_compat.py` 修补 4.19 的 `pud_sect()/pmd_sect()` 兼容问题。最后运行 `finasu_susfs_tracepoint.py`，把 FinaSU 对 setresuid 钩子的编译条件从“只要启用 SUSFS 就跳过”收窄为“只有 SUSFS Inline 才跳过”，保证 Tracepoint + SUSFS 构建仍会注册 setresuid dispatcher 钩子。
 5. 校验并应用项目内的 `patches/susfs-4.19-v2.4.0.patch`（SUSFS v2.4.0 的 4.19 内核补丁）。
 6. 下载官方 FinaSU 2.3.0 APK，校验 SHA256，提取其 V2/V3 签名证书的 DER 大小与 SHA256。
 7. 用 `umi_defconfig`，打开 `CONFIG_KSU=y`、`CONFIG_KSU_HOOK_TRACEPOINT=y`、`CONFIG_KSU_SUSFS=y` 及其所有功能子项，同时保持 `CONFIG_KSU_HOOK_SUSFS_INLINE` 关闭；另外打开 `CONFIG_KPROBES=y`、`CONFIG_FTRACE=y`、`CONFIG_FTRACE_SYSCALLS=y`、`CONFIG_KALLSYMS_ALL=y`、`CONFIG_EXT4_FS=y`、`CONFIG_TMPFS=y`，并应用 liyafe 的 MIUI 配置项。
@@ -161,6 +161,7 @@ fastboot reboot
 - **为什么只放 `Image`**：AnyKernel3 在目标设备上会解出当前 boot 的原厂 DTB，并在没有自带 dtb 时保留它；这样 MIUI 14 的显示、触控等设备树配置继续沿用原厂数据。工作流不修改 DTB，也不修改 ramdisk。
 - **SUSFS 是怎么进来的**：SUSFS 的功能层（`CONFIG_KSU_SUSFS`）和系统调用入口（Hook 后端）是两件事。这里源码里已有 SUSFS v2.4.0 的内核实现和 FinaSU 的 SUSFS 接口，入口仍用 Tracepoint，因此开 `KSU_SUSFS` 的同时保持 `KSU_HOOK_SUSFS_INLINE` 关闭。基座固定在加入旧版 SUSFS 之前的提交，避免两套 `fs/susfs.c` 冲突。
 - **为什么不用 SUSFS Inline**：Inline 依赖一套固定版本的 SUSFS 补丁里额外提供的 `ksu_handle_*` 入口，FinaSU 2.3 对 4.19 Built-In 的文档和选项以 Tracepoint 为默认兼容路径；本工程选择官方文档明确支持的 Tracepoint + SUSFS 组合。
+- **为什么额外修 setresuid 钩子**：FinaSU 2.3.0 源码在 `CONFIG_KSU_SUSFS=y` 时会跳过 `__NR_setresuid` 的 dispatcher 注册，默认假设 SUSFS 内核补丁会在 `kernel/sys.c` 直接调用 `ksu_handle_setresuid()`。本工程使用的 4.19 SUSFS v2.4.0 内核补丁没有这个调用，而构建又是 Tracepoint 后端、不是 SUSFS Inline。若跳过该钩子，zygote 切换到 Manager 的 UID 时不会安装 `[ksu_driver]` fd，Manager 就会显示“不支持/驱动不可用”，即使内核本身已经正常启动并包含 FinaSU。`finasu_susfs_tracepoint.py` 把跳过条件改为仅 `CONFIG_KSU_HOOK_SUSFS_INLINE`，并在构建前检查锚点，避免再次误判。
 
 ## 构建失败时看哪里
 

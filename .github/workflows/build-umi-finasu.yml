@@ -64,11 +64,12 @@ jobs:
           test -L drivers/kernelsu
           test -f drivers/kernelsu/Kbuild
           python3 "$GITHUB_WORKSPACE/scripts/finasu_419_compat.py" --finasu "$GITHUB_WORKSPACE/FinaSU"
+          python3 "$GITHUB_WORKSPACE/scripts/finasu_susfs_tracepoint.py" "$GITHUB_WORKSPACE/FinaSU"
 
       - name: Apply SUSFS v2.4.0 kernel patch
         working-directory: kernel
         run: |
-          (cd "$GITHUB_WORKSPACE" && sha256sum -c patches/SHA256SUMS)
+          tr -d '\r' < "$GITHUB_WORKSPACE/patches/SHA256SUMS" | (cd "$GITHUB_WORKSPACE" && sha256sum -c -)
           test "$(sha256sum "$GITHUB_WORKSPACE/patches/susfs-4.19-v2.4.0.patch" | awk '{print $1}')" = "$SUSFS_PATCH_SHA256"
           git apply --whitespace=nowarn "$GITHUB_WORKSPACE/patches/susfs-4.19-v2.4.0.patch"
           test -f fs/susfs.c
@@ -225,6 +226,8 @@ jobs:
           grep -qx CONFIG_KSU_SUSFS=y kernel/out/.config
           grep -qx CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y kernel/out/.config
           grep -qx '# CONFIG_KSU_HOOK_SUSFS_INLINE is not set' kernel/out/.config
+          grep -B1 -F 'ksu_register_syscall_hook(__NR_setresuid' FinaSU/kernel/hook/syscall_hook_manager.c | grep -q 'CONFIG_KSU_HOOK_SUSFS_INLINE'
+          grep -B1 -F 'ksu_unregister_syscall_hook(__NR_setresuid' FinaSU/kernel/hook/syscall_hook_manager.c | grep -q 'CONFIG_KSU_HOOK_SUSFS_INLINE'
           mkdir -p dist
           cp kernel/out/arch/arm64/boot/Image dist/Image
           cp kernel/out/.config dist/kernel.config
@@ -249,6 +252,7 @@ jobs:
               "manager_certificate_size": os.environ["CERT_SIZE"],
               "manager_certificate_sha256": os.environ["CERT_HASH"],
               "hook_backend": "tracepoint",
+              "finasu_susfs_setresuid_dispatcher_hook": True,
               "susfs_version": os.environ["SUSFS_VERSION"],
               "susfs_patch_sha256": os.environ["SUSFS_PATCH_SHA256"],
               "susfs_inline": False,
